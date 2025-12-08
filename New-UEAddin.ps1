@@ -44,10 +44,10 @@ begin {
 process {
     #region Helper Functions
 
-    function Ensure-StringEntry {
+    function Add-StringEntry {
         <#
         .SYNOPSIS
-            Ensures a string entry exists in an XML document.
+            Adds a string entry to an XML document if it doesn't already exist.
         #>
         [CmdletBinding()]
         param (
@@ -75,10 +75,10 @@ process {
     }
 
 
-    function Ensure-CustomizationFile {
+    function Add-CustomizationFile {
         <#
         .SYNOPSIS
-            Ensures a CustomizationFile entry exists in the XML document.
+            Adds a CustomizationFile entry to the XML document if it doesn't already exist.
         #>
         [CmdletBinding()]
         param (
@@ -135,7 +135,7 @@ process {
     [xml]$designAddInsXml = Get-Content -Path $designAddInsXmlPath
 
     Write-Host "Updating DesignAddins.xml entries for add-in '$AddinName'..." -ForegroundColor Cyan
-    Ensure-StringEntry -XmlDoc $designAddInsXml -Value $AddinName
+    Add-StringEntry -XmlDoc $designAddInsXml -Value $AddinName
     $designAddInsXml.Save($designAddInsXmlPath)
     Write-Host "DesignAddins.xml updated." -ForegroundColor Green
 
@@ -149,7 +149,7 @@ process {
 
     $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
     Write-Host "Updating DesignCustomization.xml entries for add-in '$AddinName'..." -ForegroundColor Cyan
-    Ensure-CustomizationFile -XmlDoc $designCustomizationXml -Name $AddinName -Path $uicPath
+    Add-CustomizationFile -XmlDoc $designCustomizationXml -Name $AddinName -Path $uicPath
     $designCustomizationXml.Save($designCustomizationXmlPath)
     Write-Host "DesignCustomization.xml updated." -ForegroundColor Green
 

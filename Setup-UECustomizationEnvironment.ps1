@@ -81,7 +81,7 @@ process {
     }
 
 
-    function Parse-Version {
+    function Get-VersionParts {
         <#
         .SYNOPSIS
             Parses a version string into an array of integers.
@@ -112,21 +112,29 @@ process {
     $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
     $binariesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "binaries"
 
-    # Check if the subdirectories already exist and ask about cleanup
+    # Check if any subdirectories already exist
     $foldersToCheck = @($sourceFolder, $addinsFolder, $binariesFolder)
     $existingFolders = @($foldersToCheck | Where-Object { Test-Path -Path $_ })
 
     if ($existingFolders.Count -gt 0) {
-        Write-Host "The following folders already exist:" -ForegroundColor Yellow
-        $existingFolders | ForEach-Object { Write-Host "  - $_" }
-        $response = Read-Host "Do you want to delete these folders and continue? (y/n)"
-        if ($response -eq 'y' -or $response -eq 'Y') {
-            Write-Host "Deleting existing folders..." -ForegroundColor Yellow
-            $existingFolders | ForEach-Object { Remove-Item -Path $_ -Recurse -Force }
-            Write-Host "Folders deleted." -ForegroundColor Green
+        # Call cleanup script
+        $cleanupScriptPath = Join-Path -Path (Split-Path -Path $MyInvocation.MyCommand.Path) -ChildPath "Clear-UECustomizationEnvironment.ps1"
+        if (Test-Path -Path $cleanupScriptPath) {
+            & $cleanupScriptPath -CustomizationRootDir $CustomizationRootDir
         }
         else {
-            throw "Setup aborted. Existing folders found."
+            # Fallback if cleanup script not found
+            Write-Host "The following folders already exist:" -ForegroundColor Yellow
+            $existingFolders | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
+            $response = Read-Host "Do you want to delete these folders and continue? (y/n)"
+            if ($response -eq 'y' -or $response -eq 'Y') {
+                Write-Host "Deleting existing folders..." -ForegroundColor Yellow
+                $existingFolders | ForEach-Object { Remove-Item -Path $_ -Recurse -Force }
+                Write-Host "Folders deleted." -ForegroundColor Green
+            }
+            else {
+                throw "Setup aborted. Existing folders found."
+            }
         }
     }
 
@@ -186,7 +194,7 @@ process {
         [PSCustomObject]@{
             Name          = $_.Name
             Path          = $_.FullName
-            VersionParts  = Parse-Version -Name $_.Name
+            VersionParts  = Get-VersionParts -Name $_.Name
             LastWriteTime = $_.LastWriteTime
         }
     }
