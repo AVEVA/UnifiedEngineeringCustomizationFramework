@@ -11,11 +11,6 @@
     This script is typically called by Setup-UECustomizationEnvironment.ps1, but can
     also be used independently to add additional add-ins to an existing environment.
 
-.PARAMETER CustomizationRootDir
-    The root customization directory where the addins folder exists.
-    Defaults to the directory containing this script.
-    Example: "C:\UECustomisation"
-
 .PARAMETER AddinName
     The name of the add-in to create. This will be used for file names and
     configuration entries.
@@ -24,28 +19,20 @@
 .EXAMPLE
     .\New-UEAddin.ps1 -AddinName "MyCustomAddin"
 
-.EXAMPLE
-    .\New-UEAddin.ps1 -CustomizationRootDir "C:\UECustomisation" -AddinName "SecondAddin"
 #>
 
 [CmdletBinding()]
 param (
-    [Parameter(Mandatory = $false)]
-    [string]$CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent | Split-Path -Parent),
-
     [Parameter(Mandatory = $true)]
     [string]$AddinName
 )
 
 begin {
     $ErrorActionPreference = "Stop"
+    $CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent | Split-Path -Parent)
     # Validate AddinName: only A-Za-z allowed
     if ($AddinName -notmatch '^[A-Za-z]+$') {
         throw "AddinName must only contain letters A-Z or a-z, with no spaces or special characters."
-    }
-    # Ensure CustomizationRootDir is quoted if it contains spaces
-    if ($CustomizationRootDir -match ' ') {
-        $CustomizationRootDir = '"' + $CustomizationRootDir + '"'
     }
 }
 

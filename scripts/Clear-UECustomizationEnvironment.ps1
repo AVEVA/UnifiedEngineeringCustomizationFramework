@@ -8,11 +8,6 @@
     directory except for the TemplateAddIn folder. It can be called standalone
     or by other scripts to prepare for a fresh setup.
 
-.PARAMETER CustomizationRootDir
-    The root customization directory where the folders to clean are located.
-    Defaults to the directory containing this script.
-    Example: "C:\UECustomisation"
-
 .PARAMETER Force
     If specified, deletes the folders without prompting for confirmation.
 
@@ -22,25 +17,17 @@
 .EXAMPLE
     .\Clear-UECustomizationEnvironment.ps1 -Force
 
-.EXAMPLE
-    .\Clear-UECustomizationEnvironment.ps1 -CustomizationRootDir "C:\UECustomisation" -Force
 #>
 
 [CmdletBinding()]
 param (
-    [Parameter(Mandatory = $false)]
-    [string]$CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent | Split-Path -Parent),
-
     [Parameter(Mandatory = $false)]
     [switch]$Force
 )
 
 begin {
     $ErrorActionPreference = "Stop"
-    # Ensure CustomizationRootDir is quoted if it contains spaces
-    if ($CustomizationRootDir -match ' ') {
-        $CustomizationRootDir = '"' + $CustomizationRootDir + '"'
-    }
+    $CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent | Split-Path -Parent)
 }
 
 process {

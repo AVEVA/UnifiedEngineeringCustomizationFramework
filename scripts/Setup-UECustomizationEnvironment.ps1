@@ -7,11 +7,6 @@
     and configures environment variables for AVEVA Unified Engineering add-in development.
     If AddinName is specified, it will call the New-UEAddin script to create the add-in.
 
-.PARAMETER CustomizationRootDir
-    The root directory where the customization environment will be created.
-    Defaults to the directory containing this script.
-    Example: "C:\UECustomisation"
-
 .PARAMETER AddinName
     The name of the custom add-in to create. If not provided, only the base
     environment is set up. Optional.
@@ -22,21 +17,17 @@
 .EXAMPLE
     .\Setup-UECustomizationEnvironment.ps1 -AddinName "MyProject"
 
-.EXAMPLE
-    .\Setup-UECustomizationEnvironment.ps1 -CustomizationRootDir "C:\UECustomisation" -AddinName "MyProject"
 #>
 
 [CmdletBinding()]
 param (
-    [Parameter(Mandatory = $false)]
-    [string]$CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent | Split-Path -Parent),
-
     [Parameter(Mandatory = $false)]
     [string]$AddinName
 )
 
 begin {
     $ErrorActionPreference = "Stop"
+    $CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent | Split-Path -Parent)
 }
 
 process {
@@ -120,7 +111,7 @@ process {
         # Call cleanup script
         $cleanupScriptPath = Join-Path -Path (Split-Path -Path $MyInvocation.MyCommand.Path) -ChildPath "Clear-UECustomizationEnvironment.ps1"
         if (Test-Path -Path $cleanupScriptPath) {
-            & $cleanupScriptPath -CustomizationRootDir $CustomizationRootDir
+            & $cleanupScriptPath
         }
         else {
             # Fallback if cleanup script not found
@@ -255,7 +246,7 @@ process {
             throw "New-UEAddin.ps1 script not found at: $newAddinScriptPath"
         }
 
-        & $newAddinScriptPath -CustomizationRootDir $CustomizationRootDir -AddinName $AddinName
+        & $newAddinScriptPath -AddinName $AddinName
     }
 
     #endregion

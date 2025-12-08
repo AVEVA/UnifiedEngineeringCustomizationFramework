@@ -8,11 +8,6 @@
     - Removing the CustomizationFile entry from DesignCustomization.xml
     - Deleting the UIC (User Interface Customization) file for the add-in
 
-.PARAMETER CustomizationRootDir
-    The root customization directory where the addins folder exists.
-    Defaults to the directory containing this script.
-    Example: "C:\UECustomisation"
-
 .PARAMETER AddinName
     The name of the add-in to remove.
     Example: "MyCustomAddin"
@@ -23,15 +18,10 @@
 .EXAMPLE
     .\Remove-UEAddin.ps1 -AddinName "MyCustomAddin"
 
-.EXAMPLE
-    .\Remove-UEAddin.ps1 -CustomizationRootDir "C:\UECustomisation" -AddinName "MyCustomAddin" -Force
 #>
 
 [CmdletBinding()]
 param (
-    [Parameter(Mandatory = $false)]
-    [string]$CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent | Split-Path -Parent),
-
     [Parameter(Mandatory = $true)]
     [string]$AddinName,
 
@@ -41,13 +31,10 @@ param (
 
 begin {
     $ErrorActionPreference = "Stop"
+    $CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent | Split-Path -Parent)
     # Validate AddinName: only A-Za-z allowed
     if ($AddinName -notmatch '^[A-Za-z]+$') {
         throw "AddinName must only contain letters A-Z or a-z, with no spaces or special characters."
-    }
-    # Ensure CustomizationRootDir is quoted if it contains spaces
-    if ($CustomizationRootDir -match ' ') {
-        $CustomizationRootDir = '"' + $CustomizationRootDir + '"'
     }
 }
 
