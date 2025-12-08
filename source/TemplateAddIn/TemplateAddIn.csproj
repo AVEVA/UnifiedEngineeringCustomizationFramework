@@ -14,6 +14,9 @@
     <AppDesignerFolder>Properties</AppDesignerFolder>
     <RootNamespace>TemplateAddIn</RootNamespace>
     <AssemblyName>TemplateAddIn</AssemblyName>
+    <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
+    <OutputPath>..\..\addins\</OutputPath>
+    <OutDir>..\..\addins\</OutDir>
   </PropertyGroup>
   <PropertyGroup>
     <ReferencePath>$(SolutionDir)..\..\binaries</ReferencePath>
@@ -34,12 +37,6 @@
     <DefineConstants>TRACE</DefineConstants>
     <ErrorReport>prompt</ErrorReport>
     <WarningLevel>4</WarningLevel>
-  </PropertyGroup>
-  <PropertyGroup Condition="!Exists('$(VIEW_ROOT)')">
-    <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
-    <OutputPath>bin\$(Configuration)</OutputPath>
-    <OutDir>bin\$(Configuration)</OutDir>
-    <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Aveva.ApplicationFramework" />
