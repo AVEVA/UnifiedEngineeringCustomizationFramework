@@ -3,7 +3,7 @@
     Cleans up the UE Customization environment by removing generated folders.
 
 .DESCRIPTION
-    This script removes the source, addins, and binaries folders from the
+    This script removes the samples, addins, and binaries folders from the
     customization directory. It can be called standalone or by other scripts
     to prepare for a fresh setup.
 
@@ -42,12 +42,12 @@ process {
     Write-Host "Cleaning customization environment..." -ForegroundColor Cyan
     Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
 
-    $sourceFolder = Join-Path -Path $CustomizationRootDir -ChildPath "source"
+    $samplesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "samples"
     $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
     $binariesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "binaries"
 
     # Check which folders exist
-    $foldersToCheck = @($sourceFolder, $addinsFolder, $binariesFolder)
+    $foldersToCheck = @($samplesFolder, $addinsFolder, $binariesFolder)
     $existingFolders = @($foldersToCheck | Where-Object { Test-Path -Path $_ })
 
     if ($existingFolders.Count -eq 0) {
@@ -82,4 +82,6 @@ process {
 
 end {
 }
+
+
 

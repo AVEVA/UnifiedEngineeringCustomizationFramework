@@ -108,12 +108,12 @@ process {
     Write-Host "Setting up root directory structure..." -ForegroundColor Cyan
     Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
 
-    $sourceFolder = Join-Path -Path $CustomizationRootDir -ChildPath "source"
+    $samplesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "samples"
     $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
     $binariesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "binaries"
 
     # Check if any subdirectories already exist
-    $foldersToCheck = @($sourceFolder, $addinsFolder, $binariesFolder)
+    $foldersToCheck = @($samplesFolder, $addinsFolder, $binariesFolder)
     $existingFolders = @($foldersToCheck | Where-Object { Test-Path -Path $_ })
 
     if ($existingFolders.Count -gt 0) {
@@ -141,8 +141,8 @@ process {
     # Ensure root directory exists
     New-DirectoryIfNeeded -Path $CustomizationRootDir
 
-    Write-Host "Creating Source folder at $sourceFolder..." -ForegroundColor Cyan
-    New-DirectoryIfNeeded -Path $sourceFolder
+    Write-Host "Creating Samples folder at $samplesFolder..." -ForegroundColor Cyan
+    New-DirectoryIfNeeded -Path $samplesFolder
 
     Write-Host "Creating Addins folder at $addinsFolder..." -ForegroundColor Cyan
     New-DirectoryIfNeeded -Path $addinsFolder
@@ -235,9 +235,9 @@ process {
         }
     }
 
-    Write-Host "Copying samples to $sourceFolder..." -ForegroundColor Cyan
+    Write-Host "Copying samples to $samplesFolder..." -ForegroundColor Cyan
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [System.IO.Compression.ZipFile]::ExtractToDirectory($samplesZip, $sourceFolder, $true)
+    [System.IO.Compression.ZipFile]::ExtractToDirectory($samplesZip, $samplesFolder, $true)
 
     # Copy DesignAddins.xml and DesignCustomization.xml from MSIX unpack to addins folder
     Copy-FileSafe -Source $designAddinsXml -Dest (Join-Path -Path $addinsFolder -ChildPath "DesignAddins.xml")
@@ -265,4 +265,6 @@ process {
 
 end {
 }
+
+
 

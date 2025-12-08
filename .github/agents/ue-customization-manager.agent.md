@@ -187,7 +187,7 @@ These variables are available in the current session immediately and in future P
 ### Directory Structure
 `
 CustomizationRootDir/
- source/                    # Unpacked AVEVA source/binaries
+ samples/                    # Unpacked AVEVA samples/binaries
  addins/                    # Add-in assemblies placed here
  binaries/                  # Supporting binaries
  DesignAddins.xml           # Configuration for add-in loading
@@ -240,3 +240,4 @@ The repository includes:
 - Each script is self-documented with inline comments
 
 Always leverage the README documentation when helping users understand requirements or troubleshoot issues.
+

@@ -30,7 +30,7 @@ Once set up, the customization environment will have the following structure:
 
 ```
 CustomizationRootDir/
-├── source/              # Extracted samples from MSIX
+├── samples/              # Extracted samples from MSIX
 ├── addins/              # Add-in configuration and UIC files
 │   ├── DesignAddins.xml
 │   ├── DesignCustomization.xml
@@ -243,3 +243,4 @@ cd C:\Git\UECustomisation
 ## Author
 
 [Add author information here]
+
