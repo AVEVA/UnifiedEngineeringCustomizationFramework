@@ -20,6 +20,12 @@ The scripts automate the process of:
 │   ├── New-UEAddin.ps1
 │   ├── Remove-UEAddin.ps1
 │   └── Clear-UECustomizationEnvironment.ps1
+├── source/                     # Source directory for add-in templates
+│   ├── TemplateAddIn/          # Base template for creating new add-ins
+│   └── [AddinName]/            # Auto-generated add-in source (created by New-UEAddin.ps1)
+├── addins/                     # Add-in configuration and UIC files
+├── binaries/                   # Copied binaries from MSIX unpack
+├── samples/                    # Extracted samples from MSIX
 ├── README.md
 └── Instructions.md
 ```
@@ -30,7 +36,10 @@ Once set up, the customization environment will have the following structure:
 
 ```
 CustomizationRootDir/
-├── samples/              # Extracted samples from MSIX
+├── source/              # Add-in source code directory
+│   ├── TemplateAddIn/   # Template folder for creating new add-ins (preserved during cleanup)
+│   └── [AddinName]/     # Auto-generated copy of TemplateAddIn with substitutions
+├── samples/             # Extracted samples from MSIX
 ├── addins/              # Add-in configuration and UIC files
 │   ├── DesignAddins.xml
 │   ├── DesignCustomization.xml
@@ -45,30 +54,30 @@ CustomizationRootDir/
 **Purpose:** Creates the initial customization environment and optionally creates the first add-in.
 
 **Parameters:**
-- `CustomizationRootDir` (optional): Root directory for the customization environment. Defaults to the script's directory.
 - `AddinName` (optional): Name of an add-in to create during setup. If not specified, only the base environment is created.
+
+**Validation Rules:**
+- `AddinName` (if provided): Must contain only letters A-Z or a-z. No spaces, numbers, or special characters allowed.
 
 **Usage:**
 
 ```powershell
-# Setup with default directory
+# Setup with default directory (script's parent folder)
 .\scripts\Setup-UECustomizationEnvironment.ps1
 
 # Setup and create an add-in
 .\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyCustomAddin"
-
-# Setup with custom directory
-.\scripts\Setup-UECustomizationEnvironment.ps1 -CustomizationRootDir "C:\MyCustomization" -AddinName "MyAddin"
 ```
 
 **What it does:**
-1. Creates directory structure (source, addins, binaries)
-2. Sets environment variables `CAF_ADDINS_PATH` and `CAF_UIC_PATH`
+1. Creates directory structure (source, addins, binaries, samples)
+2. Sets environment variables `CAF_ADDINS_PATH` and `CAF_UIC_PATH` at User level
 3. Runs `UE -tool:unpack` to extract the MSIX
-4. Copies binaries and samples to appropriate folders
-5. Copies configuration files (DesignAddins.xml, DesignCustomization.xml)
-6. Optionally calls `New-UEAddin.ps1` if `AddinName` is provided
-7. Cleans up existing folders if they exist (prompts user)
+4. Locates and copies binaries from the latest unpacked version
+5. Extracts samples from samples.zip
+6. Copies configuration files (DesignAddins.xml, DesignCustomization.xml) to addins folder
+7. Optionally calls `New-UEAddin.ps1` if `AddinName` is provided
+8. Cleans up existing folders if they exist (prompts user unless overridden by calling script)
 
 **Requirements:**
 - PowerShell 5.0 or higher
@@ -79,25 +88,39 @@ CustomizationRootDir/
 
 ### 2. New-UEAddin.ps1
 
-**Purpose:** Creates a new add-in configuration within an existing customization environment.
+**Purpose:** Creates a new add-in configuration and source code by copying and renaming the TemplateAddIn folder.
 
 **Parameters:**
-- `CustomizationRootDir` (optional): Root customization directory. Defaults to the script's directory.
-- `AddinName` (required): Name of the add-in to create.
+- `AddinName` (required): Name of the add-in to create. Must contain only letters A-Z or a-z.
+
+**Validation Rules:**
+- `AddinName` must contain only letters A-Z or a-z. No spaces, numbers, or special characters allowed.
 
 **Usage:**
 
 ```powershell
-# Create an add-in in the default directory
+# Create an add-in with default directory
 .\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin"
 
-# Create an add-in in a specific directory
-.\scripts\New-UEAddin.ps1 -CustomizationRootDir "C:\MyCustomization" -AddinName "MyAddin"
+# Create another add-in
+.\scripts\New-UEAddin.ps1 -AddinName "MyThirdAddin"
 ```
 
 **What it does:**
-1. Validates the customization environment exists
-2. Adds the add-in name to `DesignAddins.xml`
+1. Validates that `AddinName` contains only A-Z/a-z characters
+2. Validates the customization environment exists
+3. Adds the add-in name to `DesignAddins.xml`
+4. Adds a CustomizationFile entry to `DesignCustomization.xml`
+5. Creates a new `.uic` (User Interface Customization) file with:
+   - A StateButtonTool with caption "${AddinName}Button"
+   - A Tab with the add-in name
+   - A Group for organizing tools
+6. **Copies the TemplateAddIn folder** from `source/TemplateAddIn` to `source/[AddinName]`
+   - Uses robocopy to avoid locked files
+   - **Excludes directories**: bin, obj, .vs, logs, log
+   - **Excludes files**: *.user, *.suo, *.rsuser, *.userprefs, *.pdb, *.ipdb, *.iobj, *.obj, *.pch, *.log, *.tlog, *.tmp, *.cache, *.ilk
+7. Renames all files and folders containing "TemplateAddIn" to the new add-in name
+8. Replaces all text occurrences of "TemplateAddIn" within the copied folder with the new add-in name
 3. Adds a CustomizationFile entry to `DesignCustomization.xml`
 4. Creates a new `.uic` (User Interface Customization) file for the add-in
 
@@ -105,41 +128,41 @@ CustomizationRootDir/
 
 ### 3. Remove-UEAddin.ps1
 
-**Purpose:** Removes an existing add-in configuration from the customization environment.
+**Purpose:** Removes an existing add-in configuration and source code from the customization environment.
 
 **Parameters:**
-- `CustomizationRootDir` (optional): Root customization directory. Defaults to the script's directory.
-- `AddinName` (required): Name of the add-in to remove.
+- `AddinName` (required): Name of the add-in to remove. Must contain only letters A-Z or a-z.
 - `Force` (optional): Removes the add-in without prompting for confirmation.
+
+**Validation Rules:**
+- `AddinName` must contain only letters A-Z or a-z. No spaces, numbers, or special characters allowed.
 
 **Usage:**
 
 ```powershell
 # Remove an add-in with confirmation
-.\scripts\Remove-UEAddin.ps1 -AddinName "MyCustomAddin"
+.\scripts\Remove-UEAddin.ps1 -AddinName "MySecondAddin"
 
 # Remove an add-in without confirmation
-.\scripts\Remove-UEAddin.ps1 -AddinName "MyCustomAddin" -Force
-
-# Remove from a specific directory
-.\scripts\Remove-UEAddin.ps1 -CustomizationRootDir "C:\MyCustomization" -AddinName "MyAddin" -Force
+.\scripts\Remove-UEAddin.ps1 -AddinName "MySecondAddin" -Force
 ```
 
 **What it does:**
-1. Validates the customization environment exists
-2. Removes the add-in entry from `DesignAddins.xml`
-3. Removes the CustomizationFile entry from `DesignCustomization.xml`
-4. Deletes the `.uic` file for the add-in
-5. Prompts for confirmation unless `-Force` is used
+1. Validates that `AddinName` contains only A-Z/a-z characters
+2. Validates the customization environment exists
+3. Prompts for confirmation (unless `-Force` is used)
+4. Removes the add-in entry from `DesignAddins.xml`
+5. Removes the CustomizationFile entry from `DesignCustomization.xml`
+6. Deletes the `.uic` file for the add-in
+7. **Deletes the add-in source folder** from `source/[AddinName]` and all its contents
 
 ---
 
 ### 4. Clear-UECustomizationEnvironment.ps1
 
-**Purpose:** Cleans up the customization environment by removing all generated folders.
+**Purpose:** Cleans up the customization environment by removing all generated folders while preserving the TemplateAddIn source.
 
 **Parameters:**
-- `CustomizationRootDir` (optional): Root customization directory. Defaults to the script's directory.
 - `Force` (optional): Deletes folders without prompting for confirmation.
 
 **Usage:**
@@ -150,16 +173,18 @@ CustomizationRootDir/
 
 # Clear without confirmation
 .\scripts\Clear-UECustomizationEnvironment.ps1 -Force
-
-# Clear a specific directory
-.\scripts\Clear-UECustomizationEnvironment.ps1 -CustomizationRootDir "C:\MyCustomization" -Force
 ```
 
 **What it does:**
-1. Lists folders to be deleted (source, addins, binaries)
+1. Lists folders to be deleted:
+   - `samples/` (entire folder)
+   - `addins/` (entire folder)
+   - `binaries/` (entire folder)
+   - `source/[AddinName]/` (all add-in source folders EXCEPT `TemplateAddIn`)
 2. Prompts for confirmation (unless `-Force` is used)
-3. Removes all three folders
-4. Preserves the root customization directory
+3. Removes all listed folders
+4. **Preserves** `source/TemplateAddIn` for future add-in creation
+5. Preserves the root customization directory
 
 ---
 
@@ -167,10 +192,32 @@ CustomizationRootDir/
 
 The setup script sets the following environment variables at the User level:
 
-- **CAF_ADDINS_PATH**: Points to the addins folder (e.g., `C:\UECustomisation\addins\`)
-- **CAF_UIC_PATH**: Points to the addins folder (e.g., `C:\UECustomisation\addins\`)
+- **CAF_ADDINS_PATH**: Points to the addins folder (e.g., `C:\Git\UECustomisation\addins\`)
+- **CAF_UIC_PATH**: Points to the addins folder (e.g., `C:\Git\UECustomisation\addins\`)
 
 These variables are set for both the current process and persist for future sessions.
+
+## Validation & Error Handling
+
+### AddinName Validation
+
+All scripts that accept an `AddinName` parameter enforce strict validation:
+- **Allowed**: A-Z, a-z only (e.g., "MyAddin", "CustomAddIn", "TestAddin")
+- **Not allowed**: Numbers, spaces, hyphens, underscores, or special characters
+- **Error**: `AddinName must only contain letters A-Z or a-z, with no spaces or special characters.`
+
+### Directory Handling
+
+- `CustomizationRootDir` is always set to the parent directory of the scripts folder (automatic, non-configurable)
+- All paths are handled safely; scripts create directories as needed
+- Paths with spaces are handled correctly
+
+### File Copy Handling
+
+The `New-UEAddin.ps1` script uses **robocopy** to avoid locked files when copying TemplateAddIn:
+- Retries up to 2 times on lock conflicts
+- Automatically excludes `.gitignore`-listed artifacts (bin, obj, .vs, temp files)
+- Fails gracefully with informative error messages if critical copy failures occur
 
 ## Quick Start Guide
 
@@ -180,32 +227,58 @@ These variables are set for both the current process and persist for future sess
 # 1. Navigate to the repository directory
 cd C:\Git\UECustomisation
 
-# 2. Run setup to create the environment
+# 2. Run setup to create the environment and initial add-in
 .\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyFirstAddin"
 ```
+
+After setup completes:
+- `source\TemplateAddIn\` contains the template (preserved for future use)
+- `source\MyFirstAddin\` contains your first add-in's source code
+- `addins\MyFirstAddin.uic` contains the UI configuration
+- Environment variables are set globally
 
 ### Add Additional Add-ins
 
 ```powershell
-# Create more add-ins as needed
+# Create more add-ins from the template
 .\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin"
 .\scripts\New-UEAddin.ps1 -AddinName "MyThirdAddin"
+
+# Each creates:
+# - source\[AddinName]\ (complete copy of TemplateAddIn with substitutions)
+# - addins\[AddinName].uic (UI configuration file)
 ```
+
+### Customizing Your Add-in
+
+Once created, edit your add-in source code:
+- Navigate to `source\[AddinName]\`
+- All references to "TemplateAddIn" have been replaced with your add-in name
+- All file/folder names containing "TemplateAddIn" have been renamed
+- Modify the C# code, projects, and configuration as needed
 
 ### Remove an Add-in
 
 ```powershell
-# Remove a specific add-in
+# Remove a specific add-in (with confirmation)
+.\scripts\Remove-UEAddin.ps1 -AddinName "MySecondAddin"
+
+# Remove without confirmation
 .\scripts\Remove-UEAddin.ps1 -AddinName "MySecondAddin" -Force
+
+# This removes:
+# - source\[AddinName]\ (entire folder)
+# - addins\[AddinName].uic (UI configuration)
+# - Entries from DesignAddins.xml and DesignCustomization.xml
 ```
 
 ### Clean and Re-setup
 
 ```powershell
-# Clean up the environment
+# Clean up all generated content (keeps TemplateAddIn)
 .\scripts\Clear-UECustomizationEnvironment.ps1 -Force
 
-# Run setup again
+# Run setup again for a fresh environment
 .\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyAddin"
 ```
 
@@ -222,11 +295,26 @@ cd C:\Git\UECustomisation
 
 ### "Addins folder not found"
 - Ensure `Setup-UECustomizationEnvironment.ps1` has been run successfully
-- Check that the customization root directory path is correct
+- Check that the scripts are in the `scripts` folder under the customization root
+
+### "AddinName must only contain letters A-Z or a-z"
+- Ensure your add-in name contains only letters (no numbers, spaces, or special characters)
+- Example: ✓ "MyAddin", ✗ "My-Addin", ✗ "MyAddin2"
+
+### "Robocopy failed with exit code X"
+- The source TemplateAddIn folder may be locked by another process (IDE, Git, etc.)
+- Close any open IDEs or file explorers accessing the source directory
+- Try running the script again
+
+### "The process cannot access the file... because it is being used by another process"
+- Close Visual Studio, GitHub Desktop, or other applications accessing the source directory
+- Ensure no file explorers are open to the customization directory
+- Wait a moment and retry
 
 ### Permission Denied
 - Run PowerShell as Administrator if you encounter permission issues
 - Ensure you have write access to the customization directory
+- Check that the environment variable `CAF_ADDINS_PATH` is correctly set
 
 ## Notes
 
