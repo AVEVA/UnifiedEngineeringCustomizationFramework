@@ -11,7 +11,7 @@ namespace TemplateAddIn
         private ShowTemplateAddInCommand _showCommand;
         private const string AddinKey = "TemplateAddIn.DockedWindow";
 
-        public string Description => "Template add-in scaffold for UE";
+        public string Description => "TemplateAddIn scaffold for UE";
 
         public string Name => "TemplateAddIn";
 
@@ -20,7 +20,7 @@ namespace TemplateAddIn
             // Resolve window manager and create an empty docked window
             IWindowManager windowManager = DependencyResolver.GetImplementationOf<IWindowManager>();
             _control = new TemplateAddInControl();
-            _window = windowManager.CreateDockedWindow(AddinKey, "Template Add-In", _control, DockedPosition.Right);
+            _window = windowManager.CreateDockedWindow(AddinKey, "TemplateAddIn", _control, DockedPosition.Right);
             _window.Width = 300;
             _window.SaveLayout = true;
 
@@ -32,7 +32,7 @@ namespace TemplateAddIn
 
         public void Start(ServiceManager serviceManager)
         {
-            // Not used in this template; required by IAddinInjected
+            // Not used; required by IAddinInjected
         }
 
         public void Stop()

@@ -13,9 +13,9 @@ namespace TemplateAddIn
         {
             this.SuspendLayout();
             // 
-            // TemplateControl
+            // TemplateAddInControl
             // 
-            this.Name = "TemplateControl";
+            this.Name = "TemplateAddInControl";
             this.Size = new System.Drawing.Size(391, 316);
             this.ResumeLayout(false);
 
