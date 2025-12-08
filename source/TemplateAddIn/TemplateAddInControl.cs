@@ -1,12 +1,25 @@
 using System.Windows.Forms;
+using Aveva.ApplicationFramework;
 
 namespace TemplateAddIn
 {
     public class TemplateAddInControl : UserControl
     {
-        public TemplateAddInControl()
+
+        /// <summary>
+        /// The dependency resolver.
+        /// </summary>
+        private readonly IDependencyResolver _dependencyResolver;
+
+        /// <summary>
+        /// Constructor.
+        /// </summary>
+        /// <param name="dependencyResolver">The dependency resolver.</param>
+        public TemplateAddInControl(IDependencyResolver dependencyResolver)
         {
-            Dock = DockStyle.Fill;
+            _dependencyResolver = dependencyResolver;
+
+            InitializeComponent();
         }
 
         private void InitializeComponent()
@@ -16,7 +29,7 @@ namespace TemplateAddIn
             // TemplateAddInControl
             // 
             this.Name = "TemplateAddInControl";
-            this.Size = new System.Drawing.Size(391, 316);
+            this.Size = new System.Drawing.Size(300, 700);
             this.ResumeLayout(false);
 
         }

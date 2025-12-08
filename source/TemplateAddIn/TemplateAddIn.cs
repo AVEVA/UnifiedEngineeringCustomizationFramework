@@ -19,7 +19,7 @@ namespace TemplateAddIn
         {
             // Resolve window manager and create an empty docked window
             IWindowManager windowManager = DependencyResolver.GetImplementationOf<IWindowManager>();
-            _control = new TemplateAddInControl();
+            _control = new TemplateAddInControl(resolver);
             _window = windowManager.CreateDockedWindow(AddinKey, "TemplateAddIn", _control, DockedPosition.Right);
             _window.Width = 300;
             _window.SaveLayout = true;
