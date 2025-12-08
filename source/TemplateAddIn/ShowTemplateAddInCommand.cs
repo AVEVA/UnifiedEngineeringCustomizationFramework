@@ -7,11 +7,11 @@ namespace TemplateAddIn
     /// <summary>
     /// Manages visibility of the TemplateAddIn docked window. Designed for a StateButtonTool binding.
     /// </summary>
-    public class ShowTemplateCommand : Command
+    public class ShowTemplateAddInCommand : Command
     {
         private readonly DockedWindow _window;
 
-        public ShowTemplateCommand(DockedWindow window)
+        public ShowTemplateAddInCommand(DockedWindow window)
         {
             Key = "TemplateAddIn.ShowWindow";
             _window = window;

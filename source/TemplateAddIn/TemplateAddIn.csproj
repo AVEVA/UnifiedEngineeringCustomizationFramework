@@ -66,14 +66,19 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="TemplateAddIn.cs" />
-    <Compile Include="TemplateControl.cs">
+    <Compile Include="TemplateAddInControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="ShowTemplateCommand.cs" />
+    <Compile Include="ShowTemplateAddInCommand.cs" />
     <Compile Include="AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Properties\" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="TemplateAddInControl.resx">
+      <DependentUpon>TemplateAddInControl.cs</DependentUpon>
+    </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
   <PropertyGroup Condition="Exists('$(VIEW_ROOT)')">
