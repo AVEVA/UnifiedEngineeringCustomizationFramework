@@ -155,13 +155,22 @@ process {
     Write-Host "Creating UIC file for add-in '$AddinName'..." -ForegroundColor Cyan
     $uicContent = @"
 <?xml version="1.0" encoding="utf-8"?>
-<UserInterfaceCustomization
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-  xmlns="www.aveva.com">
+<UserInterfaceCustomization xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="www.aveva.com">
   <Version>1.0</Version>
   <FormsMetaData />
-  <Tools/>
+  <Tools>
+    <StateButtonTool Name="${AddinName}.StateButton1">
+      <Command>
+        <Type>Instance</Type>
+        <Key>${AddinName}.ShowWindow</Key>
+        <Arguments />
+      </Command>
+      <Image />
+      <Caption>${AddinName}Button</Caption>
+      <HelpContext />
+      <DisplayStyle>Default</DisplayStyle>
+    </StateButtonTool>
+  </Tools>
   <InstanceTools />
   <MenuBar />
   <CommandBars />
@@ -174,9 +183,24 @@ process {
   <QATTools />
   <ContextualTabGroups />
   <TabToolbarTools />
-  <Tabs/>
+  <Tabs>
+    <Tab Name="${AddinName}.Tab0">
+      <Caption>${AddinName}</Caption>
+      <ContextualTabGroup>
+        <Item>None</Item>
+      </ContextualTabGroup>
+      <Groups>
+        <Group Name="${AddinName}.${AddinName}Group1">
+          <Tools>
+            <Tool Name="${AddinName}.StateButton1" />
+          </Tools>
+          <Caption>${AddinName}</Caption>
+        </Group>
+      </Groups>
+    </Tab>
+  </Tabs>
   <MiniToolbarTools />
-  <Namespace>$AddinName</Namespace>
+  <Namespace>${AddinName}</Namespace>
 </UserInterfaceCustomization>
 "@
     Set-Content -Path $uicPath -Value $uicContent -Encoding UTF8
