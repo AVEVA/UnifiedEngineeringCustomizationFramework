@@ -191,8 +191,18 @@ process {
     if (-not (Test-Path -Path $sourceTemplateDir)) {
         throw "TemplateAddIn folder not found at: $sourceTemplateDir"
     }
-    Write-Host "Copying TemplateAddIn to $targetAddinDir..." -ForegroundColor Cyan
-    Copy-Item -Path $sourceTemplateDir -Destination $targetAddinDir -Recurse -Force
+    Write-Host "Copying TemplateAddIn to $targetAddinDir (excluding .vs/bin/obj/logs and temp files)..." -ForegroundColor Cyan
+    # Use robocopy to avoid locked files and exclude ignored content
+    $excludeDirs = @('bin', 'obj', '.vs', 'logs', 'log')
+    $excludeFiles = @('*.user', '*.suo', '*.rsuser', '*.userprefs', '*.pdb', '*.ipdb', '*.iobj', '*.obj', '*.pch', '*.log', '*.tlog', '*.tmp', '*.cache', '*.ilk')
+    $xdArgs = $excludeDirs | ForEach-Object { '/XD', $_ }
+    $xfArgs = $excludeFiles | ForEach-Object { '/XF', $_ }
+    $robocopyArgs = @($sourceTemplateDir, $targetAddinDir, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/R:2', '/W:1') + $xdArgs + $xfArgs
+    $robocopyResult = & robocopy @robocopyArgs
+    $rc = $LASTEXITCODE
+    if ($rc -ge 8) {
+        throw "Robocopy failed with exit code $rc while copying template. Output: $robocopyResult"
+    }
 
     # Rename files and folders containing 'TemplateAddIn' in their names
     $itemsToRename = Get-ChildItem -Path $targetAddinDir -Recurse -Force | Where-Object { $_.Name -like '*TemplateAddIn*' }
