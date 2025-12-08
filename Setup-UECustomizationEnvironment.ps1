@@ -4,30 +4,35 @@
 
 .DESCRIPTION
     This script creates the necessary directory structure, unpacks UE MSIX files,
-    configures environment variables, and sets up customization files for AVEVA
-    Unified Engineering add-in development.
+    and configures environment variables for AVEVA Unified Engineering add-in development.
+    If AddinName is specified, it will call the New-UEAddin script to create the add-in.
 
-.PARAMETER CustomisationRootDir
+.PARAMETER CustomizationRootDir
     The root directory where the customization environment will be created.
+    Defaults to the directory containing this script.
     Example: "C:\UECustomisation"
 
 .PARAMETER AddinName
-    The name of the custom add-in to configure. Defaults to "MyCustomAddin".
+    The name of the custom add-in to create. If not provided, only the base
+    environment is set up. Optional.
 
 .EXAMPLE
-    .\Setup-UECustomizationEnvironment.ps1 -CustomisationRootDir "C:\UECustomisation"
+    .\Setup-UECustomizationEnvironment.ps1
 
 .EXAMPLE
-    .\Setup-UECustomizationEnvironment.ps1 -CustomisationRootDir "C:\UECustomisation" -AddinName "MyProject"
+    .\Setup-UECustomizationEnvironment.ps1 -AddinName "MyProject"
+
+.EXAMPLE
+    .\Setup-UECustomizationEnvironment.ps1 -CustomizationRootDir "C:\UECustomisation" -AddinName "MyProject"
 #>
 
 [CmdletBinding()]
 param (
-    [Parameter(Mandatory = $true)]
-    [string]$CustomisationRootDir,
+    [Parameter(Mandatory = $false)]
+    [string]$CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent),
 
     [Parameter(Mandatory = $false)]
-    [string]$AddinName = "MyCustomAddin"
+    [string]$AddinName
 )
 
 begin {
@@ -37,7 +42,7 @@ begin {
 process {
     #region Helper Functions
 
-    function Ensure-Directory {
+    function New-DirectoryIfNeeded {
         <#
         .SYNOPSIS
             Creates a directory if it does not exist.
@@ -71,7 +76,7 @@ process {
         if (-not (Test-Path -Path $Source)) {
             throw "Missing source file: $Source"
         }
-        Ensure-Directory (Split-Path -Path $Dest -Parent)
+        New-DirectoryIfNeeded (Split-Path -Path $Dest -Parent)
         Copy-Item -Path $Source -Destination $Dest -Force
     }
 
@@ -96,106 +101,46 @@ process {
         }
     }
 
-
-    function Ensure-StringEntry {
-        <#
-        .SYNOPSIS
-            Ensures a string entry exists in an XML document.
-        #>
-        [CmdletBinding()]
-        param (
-            [Parameter(Mandatory = $true)]
-            [xml]$XmlDoc,
-
-            [Parameter(Mandatory = $true)]
-            [string]$Value
-        )
-
-        $strings = $XmlDoc.SelectNodes("//string")
-        $exists = $false
-        foreach ($s in $strings) {
-            if ($s.InnerText -eq $Value) {
-                $exists = $true
-                break
-            }
-        }
-
-        if (-not $exists) {
-            $newNode = $XmlDoc.CreateElement("string")
-            $newNode.InnerText = $Value
-            $XmlDoc.DocumentElement.AppendChild($newNode) | Out-Null
-        }
-    }
-
-
-    function Ensure-CustomizationFile {
-        <#
-        .SYNOPSIS
-            Ensures a CustomizationFile entry exists in the XML document.
-        #>
-        [CmdletBinding()]
-        param (
-            [Parameter(Mandatory = $true)]
-            [xml]$XmlDoc,
-
-            [Parameter(Mandatory = $true)]
-            [string]$Name,
-
-            [Parameter(Mandatory = $true)]
-            [string]$Path
-        )
-
-        $nodes = $XmlDoc.SelectNodes("//UICustomizationFiles/CustomizationFile")
-        foreach ($n in $nodes) {
-            if ($n.GetAttribute("Name") -eq $Name -and $n.GetAttribute("Path") -eq $Path) {
-                return
-            }
-        }
-
-        # Ensure the container element exists
-        $container = $XmlDoc.SelectSingleNode("//UICustomizationFiles")
-        if (-not $container) {
-            $container = $XmlDoc.CreateElement("UICustomizationFiles")
-            $XmlDoc.DocumentElement.AppendChild($container) | Out-Null
-        }
-
-        $newNode = $XmlDoc.CreateElement("CustomizationFile")
-        $newNode.SetAttribute("Name", $Name)
-        $newNode.SetAttribute("Path", $Path)
-        $container.AppendChild($newNode) | Out-Null
-    }
-
     #endregion
 
     #region Directory Setup
 
     Write-Host "Setting up root directory structure..." -ForegroundColor Cyan
+    Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
 
-    if (Test-Path -Path $CustomisationRootDir) {
-        $response = Read-Host "Customisation root directory already exists: $CustomisationRootDir. Do you want to delete it and continue? (y/n)"
+    $sourceFolder = Join-Path -Path $CustomizationRootDir -ChildPath "source"
+    $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
+    $binariesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "binaries"
+
+    # Check if the subdirectories already exist and ask about cleanup
+    $foldersToCheck = @($sourceFolder, $addinsFolder, $binariesFolder)
+    $existingFolders = @($foldersToCheck | Where-Object { Test-Path -Path $_ })
+
+    if ($existingFolders.Count -gt 0) {
+        Write-Host "The following folders already exist:" -ForegroundColor Yellow
+        $existingFolders | ForEach-Object { Write-Host "  - $_" }
+        $response = Read-Host "Do you want to delete these folders and continue? (y/n)"
         if ($response -eq 'y' -or $response -eq 'Y') {
-            Write-Host "Deleting existing directory..." -ForegroundColor Yellow
-            Remove-Item -Path $CustomisationRootDir -Recurse -Force
-            Write-Host "Directory deleted." -ForegroundColor Green
+            Write-Host "Deleting existing folders..." -ForegroundColor Yellow
+            $existingFolders | ForEach-Object { Remove-Item -Path $_ -Recurse -Force }
+            Write-Host "Folders deleted." -ForegroundColor Green
         }
         else {
-            throw "Setup aborted. Root directory already exists: $CustomisationRootDir"
+            throw "Setup aborted. Existing folders found."
         }
     }
-    New-Item -Path $CustomisationRootDir -ItemType Directory | Out-Null
 
-    $sourceFolder = Join-Path -Path $CustomisationRootDir -ChildPath "source"
-    $addinsFolder = Join-Path -Path $CustomisationRootDir -ChildPath "addins"
-    $binariesFolder = Join-Path -Path $CustomisationRootDir -ChildPath "binaries"
+    # Ensure root directory exists
+    New-DirectoryIfNeeded -Path $CustomizationRootDir
 
     Write-Host "Creating Source folder at $sourceFolder..." -ForegroundColor Cyan
-    Ensure-Directory -Path $sourceFolder
+    New-DirectoryIfNeeded -Path $sourceFolder
 
     Write-Host "Creating Addins folder at $addinsFolder..." -ForegroundColor Cyan
-    Ensure-Directory -Path $addinsFolder
+    New-DirectoryIfNeeded -Path $addinsFolder
 
     Write-Host "Creating Binaries folder at $binariesFolder..." -ForegroundColor Cyan
-    Ensure-Directory -Path $binariesFolder
+    New-DirectoryIfNeeded -Path $binariesFolder
 
     #endregion
 
@@ -267,8 +212,8 @@ process {
     }
     Write-Host "Latest unpacked folder: $($latest.Path)" -ForegroundColor Green
 
-    $binariesDest = Join-Path -Path $CustomisationRootDir -ChildPath "binaries"
-    Ensure-Directory -Path $binariesDest
+    $binariesDest = Join-Path -Path $CustomizationRootDir -ChildPath "binaries"
+    New-DirectoryIfNeeded -Path $binariesDest
     Write-Host "Copying binaries to $binariesDest..." -ForegroundColor Cyan
     Copy-Item -Path (Join-Path -Path $latest.Path -ChildPath "*") -Destination $binariesDest -Recurse -Force
 
@@ -286,62 +231,24 @@ process {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [System.IO.Compression.ZipFile]::ExtractToDirectory($samplesZip, $sourceFolder, $true)
 
-    # Copy DesignAddins.xml and DesignCustomization.xml from MSIX unpack
+    # Copy DesignAddins.xml and DesignCustomization.xml from MSIX unpack to addins folder
     Copy-FileSafe -Source $designAddinsXml -Dest (Join-Path -Path $addinsFolder -ChildPath "DesignAddins.xml")
     Copy-FileSafe -Source $designCustomizationXml -Dest (Join-Path -Path $addinsFolder -ChildPath "DesignCustomization.xml")
 
     #endregion
 
-    #region Addin Configuration
+    #region Create Add-in if specified
 
-    # Ensure DesignAddins.xml contains addin reference
-    $designAddInsXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignAddins.xml"
-    [xml]$designAddInsXml = Get-Content -Path $designAddInsXmlPath
+    if (-not [string]::IsNullOrWhiteSpace($AddinName)) {
+        Write-Host "`nCreating add-in '$AddinName'..." -ForegroundColor Cyan
+        $newAddinScriptPath = Join-Path -Path (Split-Path -Path $MyInvocation.MyCommand.Path) -ChildPath "New-UEAddin.ps1"
 
-    Write-Host "Updating DesignAddins.xml entries..." -ForegroundColor Cyan
-    Ensure-StringEntry -XmlDoc $designAddInsXml -Value $AddinName
-    $designAddInsXml.Save($designAddInsXmlPath)
+        if (-not (Test-Path -Path $newAddinScriptPath)) {
+            throw "New-UEAddin.ps1 script not found at: $newAddinScriptPath"
+        }
 
-    # Ensure DesignCustomization.xml contains CustomizationFile
-    $designCustomizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignCustomization.xml"
-    [xml]$designCustomizationXml = Get-Content -Path $designCustomizationXmlPath
-
-    $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
-    Ensure-CustomizationFile -XmlDoc $designCustomizationXml -Name $AddinName -Path $uicPath
-    $designCustomizationXml.Save($designCustomizationXmlPath)
-
-    #endregion
-
-    #region UIC File Creation
-
-    Write-Host "Creating UIC file $uicPath..." -ForegroundColor Cyan
-    $uicContent = @"
-<?xml version="1.0" encoding="utf-8"?>
-<UserInterfaceCustomization
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
-  xmlns="www.aveva.com">
-  <Version>1.0</Version>
-  <FormsMetaData />
-  <Tools/>
-  <InstanceTools />
-  <MenuBar />
-  <CommandBars />
-  <TaskPanes />
-  <ContextMenus />
-  <AreaLeftTools />
-  <AreaRightTools />
-  <FooterTools />
-  <NavigationMenuTools />
-  <QATTools />
-  <ContextualTabGroups />
-  <TabToolbarTools />
-  <Tabs/>
-  <MiniToolbarTools />
-  <Namespace>$AddinName</Namespace>
-</UserInterfaceCustomization>
-"@
-    Set-Content -Path $uicPath -Value $uicContent -Encoding UTF8
+        & $newAddinScriptPath -CustomizationRootDir $CustomizationRootDir -AddinName $AddinName
+    }
 
     #endregion
 
