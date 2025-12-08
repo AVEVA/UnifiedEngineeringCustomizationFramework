@@ -15,6 +15,9 @@
     <RootNamespace>TemplateAddIn</RootNamespace>
     <AssemblyName>TemplateAddIn</AssemblyName>
   </PropertyGroup>
+  <PropertyGroup>
+    <ReferencePath>$(SolutionDir)..\..\binaries</ReferencePath>
+  </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
     <DebugSymbols>true</DebugSymbols>
