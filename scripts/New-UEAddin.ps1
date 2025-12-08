@@ -39,6 +39,14 @@ param (
 
 begin {
     $ErrorActionPreference = "Stop"
+    # Validate AddinName: only A-Za-z allowed
+    if ($AddinName -notmatch '^[A-Za-z]+$') {
+        throw "AddinName must only contain letters A-Z or a-z, with no spaces or special characters."
+    }
+    # Ensure CustomizationRootDir is quoted if it contains spaces
+    if ($CustomizationRootDir -match ' ') {
+        $CustomizationRootDir = '"' + $CustomizationRootDir + '"'
+    }
 }
 
 process {
@@ -190,6 +198,29 @@ process {
     #endregion
 
     Write-Host "Add-in '$AddinName' created successfully." -ForegroundColor Green
+    #region TemplateAddIn Copy and Rename
+    $sourceTemplateDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/TemplateAddIn"
+    $targetAddinDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
+    if (-not (Test-Path -Path $sourceTemplateDir)) {
+        throw "TemplateAddIn folder not found at: $sourceTemplateDir"
+    }
+    Write-Host "Copying TemplateAddIn to $targetAddinDir..." -ForegroundColor Cyan
+    Copy-Item -Path $sourceTemplateDir -Destination $targetAddinDir -Recurse -Force
+
+    # Rename files and folders containing 'TemplateAddIn' in their names
+    $itemsToRename = Get-ChildItem -Path $targetAddinDir -Recurse -Force | Where-Object { $_.Name -like '*TemplateAddIn*' }
+    foreach ($item in $itemsToRename) {
+        $newName = $item.Name -replace 'TemplateAddIn', $AddinName
+        Rename-Item -Path $item.FullName -NewName $newName
+    }
+
+    # Replace all occurrences of 'TemplateAddIn' in all files
+    $filesToEdit = Get-ChildItem -Path $targetAddinDir -Recurse -File -Force
+    foreach ($file in $filesToEdit) {
+        (Get-Content $file.FullName -Raw) -replace 'TemplateAddIn', $AddinName | Set-Content $file.FullName -Encoding UTF8
+    }
+    Write-Host "TemplateAddIn copy and rename complete." -ForegroundColor Green
+    #endregion
 }
 
 end {

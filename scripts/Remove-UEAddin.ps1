@@ -41,6 +41,14 @@ param (
 
 begin {
     $ErrorActionPreference = "Stop"
+    # Validate AddinName: only A-Za-z allowed
+    if ($AddinName -notmatch '^[A-Za-z]+$') {
+        throw "AddinName must only contain letters A-Z or a-z, with no spaces or special characters."
+    }
+    # Ensure CustomizationRootDir is quoted if it contains spaces
+    if ($CustomizationRootDir -match ' ') {
+        $CustomizationRootDir = '"' + $CustomizationRootDir + '"'
+    }
 }
 
 process {
@@ -189,6 +197,20 @@ process {
     #endregion
 
     Write-Host "Add-in '$AddinName' removed successfully." -ForegroundColor Green
+    #region Delete Add-in Source Folder
+    $addinSourceDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
+    if (Test-Path -Path $addinSourceDir) {
+        Write-Host "Deleting add-in source folder: $addinSourceDir" -ForegroundColor Cyan
+        try {
+            Remove-Item -Path $addinSourceDir -Recurse -Force
+            Write-Host "  Deleted: $addinSourceDir" -ForegroundColor Green
+        } catch {
+            Write-Warning "Failed to delete add-in source folder: $addinSourceDir. Error: $($_.Exception.Message)"
+        }
+    } else {
+        Write-Host "  Add-in source folder not found: $addinSourceDir" -ForegroundColor Yellow
+    }
+    #endregion
 }
 
 end {
