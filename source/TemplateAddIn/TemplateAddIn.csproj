@@ -84,4 +84,7 @@
       if exist $(TargetDir)$(TargetName).pdb call %25MAKE_TOOLS_CC%25\xinstall -c $(TargetDir)$(TargetName).pdb $(PDMSINSTALL)\$(XBIN)
     </PostBuildEvent>
   </PropertyGroup>
+  <PropertyGroup>
+    <PostBuildEvent>copy /Y "$(TargetPath)" "$(SolutionDir)\..\..\addins\$(TargetFileName)"</PostBuildEvent>
+  </PropertyGroup>
 </Project>
