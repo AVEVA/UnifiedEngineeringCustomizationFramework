@@ -30,7 +30,7 @@
 [CmdletBinding()]
 param (
     [Parameter(Mandatory = $false)]
-    [string]$CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent),
+    [string]$CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent | Split-Path -Parent),
 
     [Parameter(Mandatory = $true)]
     [string]$AddinName,
@@ -193,3 +193,4 @@ process {
 
 end {
 }
+

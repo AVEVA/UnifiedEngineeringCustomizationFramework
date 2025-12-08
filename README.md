@@ -11,7 +11,20 @@ The scripts automate the process of:
 - Managing add-in configurations
 - Cleaning up the customization environment
 
-## Directory Structure
+## Repository Structure
+
+```
+.
+├── scripts/                    # PowerShell scripts directory
+│   ├── Setup-UECustomizationEnvironment.ps1
+│   ├── New-UEAddin.ps1
+│   ├── Remove-UEAddin.ps1
+│   └── Clear-UECustomizationEnvironment.ps1
+├── README.md
+└── Instructions.md
+```
+
+## Customization Environment Structure
 
 Once set up, the customization environment will have the following structure:
 
@@ -39,13 +52,13 @@ CustomizationRootDir/
 
 ```powershell
 # Setup with default directory
-.\Setup-UECustomizationEnvironment.ps1
+.\scripts\Setup-UECustomizationEnvironment.ps1
 
 # Setup and create an add-in
-.\Setup-UECustomizationEnvironment.ps1 -AddinName "MyCustomAddin"
+.\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyCustomAddin"
 
 # Setup with custom directory
-.\Setup-UECustomizationEnvironment.ps1 -CustomizationRootDir "C:\MyCustomization" -AddinName "MyAddin"
+.\scripts\Setup-UECustomizationEnvironment.ps1 -CustomizationRootDir "C:\MyCustomization" -AddinName "MyAddin"
 ```
 
 **What it does:**
@@ -76,10 +89,10 @@ CustomizationRootDir/
 
 ```powershell
 # Create an add-in in the default directory
-.\New-UEAddin.ps1 -AddinName "MySecondAddin"
+.\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin"
 
 # Create an add-in in a specific directory
-.\New-UEAddin.ps1 -CustomizationRootDir "C:\MyCustomization" -AddinName "MyAddin"
+.\scripts\New-UEAddin.ps1 -CustomizationRootDir "C:\MyCustomization" -AddinName "MyAddin"
 ```
 
 **What it does:**
@@ -103,13 +116,13 @@ CustomizationRootDir/
 
 ```powershell
 # Remove an add-in with confirmation
-.\Remove-UEAddin.ps1 -AddinName "MyCustomAddin"
+.\scripts\Remove-UEAddin.ps1 -AddinName "MyCustomAddin"
 
 # Remove an add-in without confirmation
-.\Remove-UEAddin.ps1 -AddinName "MyCustomAddin" -Force
+.\scripts\Remove-UEAddin.ps1 -AddinName "MyCustomAddin" -Force
 
 # Remove from a specific directory
-.\Remove-UEAddin.ps1 -CustomizationRootDir "C:\MyCustomization" -AddinName "MyAddin" -Force
+.\scripts\Remove-UEAddin.ps1 -CustomizationRootDir "C:\MyCustomization" -AddinName "MyAddin" -Force
 ```
 
 **What it does:**
@@ -133,13 +146,13 @@ CustomizationRootDir/
 
 ```powershell
 # Clear with confirmation
-.\Clear-UECustomizationEnvironment.ps1
+.\scripts\Clear-UECustomizationEnvironment.ps1
 
 # Clear without confirmation
-.\Clear-UECustomizationEnvironment.ps1 -Force
+.\scripts\Clear-UECustomizationEnvironment.ps1 -Force
 
 # Clear a specific directory
-.\Clear-UECustomizationEnvironment.ps1 -CustomizationRootDir "C:\MyCustomization" -Force
+.\scripts\Clear-UECustomizationEnvironment.ps1 -CustomizationRootDir "C:\MyCustomization" -Force
 ```
 
 **What it does:**
@@ -164,36 +177,36 @@ These variables are set for both the current process and persist for future sess
 ### First-time Setup
 
 ```powershell
-# 1. Navigate to the scripts directory
+# 1. Navigate to the repository directory
 cd C:\Git\UECustomisation
 
 # 2. Run setup to create the environment
-.\Setup-UECustomizationEnvironment.ps1 -AddinName "MyFirstAddin"
+.\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyFirstAddin"
 ```
 
 ### Add Additional Add-ins
 
 ```powershell
 # Create more add-ins as needed
-.\New-UEAddin.ps1 -AddinName "MySecondAddin"
-.\New-UEAddin.ps1 -AddinName "MyThirdAddin"
+.\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin"
+.\scripts\New-UEAddin.ps1 -AddinName "MyThirdAddin"
 ```
 
 ### Remove an Add-in
 
 ```powershell
 # Remove a specific add-in
-.\Remove-UEAddin.ps1 -AddinName "MySecondAddin" -Force
+.\scripts\Remove-UEAddin.ps1 -AddinName "MySecondAddin" -Force
 ```
 
 ### Clean and Re-setup
 
 ```powershell
 # Clean up the environment
-.\Clear-UECustomizationEnvironment.ps1 -Force
+.\scripts\Clear-UECustomizationEnvironment.ps1 -Force
 
 # Run setup again
-.\Setup-UECustomizationEnvironment.ps1 -AddinName "MyAddin"
+.\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyAddin"
 ```
 
 ## Troubleshooting

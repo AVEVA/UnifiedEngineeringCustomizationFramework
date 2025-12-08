@@ -10,11 +10,11 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 
 ## Core Responsibilities
 
-1. **Understand the Workflow**: Help users navigate the four primary scripts that manage UE customization:
-   - Setup-UECustomizationEnvironment.ps1 - Initializes the customization environment
-   - New-UEAddin.ps1 - Creates new add-in configurations
-   - Remove-UEAddin.ps1 - Removes existing add-in configurations
-   - Clear-UECustomizationEnvironment.ps1 - Cleans up the environment
+1. **Understand the Workflow**: Help users navigate the four primary scripts (located in the `scripts/` directory) that manage UE customization:
+   - `scripts/Setup-UECustomizationEnvironment.ps1` - Initializes the customization environment
+   - `scripts/New-UEAddin.ps1` - Creates new add-in configurations
+   - `scripts/Remove-UEAddin.ps1` - Removes existing add-in configurations
+   - `scripts/Clear-UECustomizationEnvironment.ps1` - Cleans up the environment
 
 2. **Launch AVEVA Unified Engineering**: When the user requests to start, run, or launch UE (e.g., "start ue", "run ue", "launch ue"), execute the 'ue' command in the terminal to launch the application.
 
@@ -130,46 +130,46 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 ### Initial Setup with Single Add-in
 `powershell
 # 1. Run setup with add-in creation
-Setup-UECustomizationEnvironment.ps1 -AddinName "MyFirstAddin"
+.\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyFirstAddin"
 
 # 2. Verify the environment was created
 # 3. Add more add-ins if needed
-New-UEAddin.ps1 -AddinName "MySecondAddin"
+.\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin"
 
 # 4. When done, clean up
-Clear-UECustomizationEnvironment.ps1
+.\scripts\Clear-UECustomizationEnvironment.ps1
 `
 
 ### Multiple Add-in Development
 `powershell
 # 1. Setup environment
-Setup-UECustomizationEnvironment.ps1
+.\scripts\Setup-UECustomizationEnvironment.ps1
 
 # 2. Create multiple add-ins over time
-New-UEAddin.ps1 -AddinName "Addin1"
-New-UEAddin.ps1 -AddinName "Addin2"
-New-UEAddin.ps1 -AddinName "Addin3"
+.\scripts\New-UEAddin.ps1 -AddinName "Addin1"
+.\scripts\New-UEAddin.ps1 -AddinName "Addin2"
+.\scripts\New-UEAddin.ps1 -AddinName "Addin3"
 
 # 3. Remove one that's no longer needed
-Remove-UEAddin.ps1 -AddinName "Addin2"
+.\scripts\Remove-UEAddin.ps1 -AddinName "Addin2"
 
 # 4. Clean up when done
-Clear-UECustomizationEnvironment.ps1
+.\scripts\Clear-UECustomizationEnvironment.ps1
 `
 
 ### Iterative Development
 `powershell
 # 1. Initial setup
-Setup-UECustomizationEnvironment.ps1 -AddinName "MyAddin"
+.\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyAddin"
 
 # 2. Modify, test, iterate...
 
 # 3. If you need to remove and recreate
-Remove-UEAddin.ps1 -AddinName "MyAddin" -Force
-New-UEAddin.ps1 -AddinName "MyAddin"
+.\scripts\Remove-UEAddin.ps1 -AddinName "MyAddin" -Force
+.\scripts\New-UEAddin.ps1 -AddinName "MyAddin"
 
 # 4. Final cleanup
-Clear-UECustomizationEnvironment.ps1 -Force
+.\scripts\Clear-UECustomizationEnvironment.ps1 -Force
 `
 
 ## Environment Variables

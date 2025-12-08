@@ -28,7 +28,7 @@
 [CmdletBinding()]
 param (
     [Parameter(Mandatory = $false)]
-    [string]$CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent),
+    [string]$CustomizationRootDir = (Split-Path -Path $MyInvocation.MyCommand.Path -Parent | Split-Path -Parent),
 
     [Parameter(Mandatory = $false)]
     [switch]$Force
@@ -82,3 +82,4 @@ process {
 
 end {
 }
+
