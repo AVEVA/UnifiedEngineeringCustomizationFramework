@@ -202,9 +202,14 @@ process {
     #region Environment Variables
 
     Write-Host "Setting user environment variables CAF_ADDINS_PATH and CAF_UIC_PATH..." -ForegroundColor Cyan
-    [Environment]::SetEnvironmentVariable("CAF_ADDINS_PATH", $addinsFolder + "\", "User")
-    [Environment]::SetEnvironmentVariable("CAF_UIC_PATH", $addinsFolder + "\", "User")
-    Write-Host "Environment variables set for current user." -ForegroundColor Green
+    $addinsPathValue = if ($addinsFolder.EndsWith("\")) { $addinsFolder } else { $addinsFolder + "\" }
+    [Environment]::SetEnvironmentVariable("CAF_ADDINS_PATH", $addinsPathValue, "User")
+    [Environment]::SetEnvironmentVariable("CAF_UIC_PATH", $addinsPathValue, "User")
+
+    # Also set for current process so they're available immediately
+    $env:CAF_ADDINS_PATH = $addinsPathValue
+    $env:CAF_UIC_PATH = $addinsPathValue
+    Write-Host "Environment variables set for current user and current session." -ForegroundColor Green
 
     #endregion
 
