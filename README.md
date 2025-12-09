@@ -2,6 +2,122 @@
 
 This repository provides PowerShell scripts to set up and manage a customization environment for AVEVA Unified Engineering (UE) add-in development.
 
+## Getting Started
+
+### Prerequisites
+
+Before working with this repository, you'll need:
+
+1. **Visual Studio Code**
+   - Download and install from [code.visualstudio.com](https://code.visualstudio.com/)
+   - A free, lightweight code editor with excellent PowerShell support
+
+2. **GitHub Copilot** (recommended)
+   - Install the GitHub Copilot extension in VS Code
+   - Requires a GitHub Copilot subscription (free for students, educators, and open source maintainers)
+   - Provides AI-powered assistance including the UE Customization Manager agent
+
+3. **AVEVA Unified Engineering**
+   - Must be installed with the `UE` command available in your PATH
+   - Required for unpacking MSIX packages and running customizations
+
+4. **PowerShell 5.0 or higher**
+   - Included with Windows 10/11 by default
+   - Scripts are designed for PowerShell (pwsh.exe)
+
+### Setting Up VS Code
+
+1. Open Visual Studio Code
+2. Install recommended extensions:
+   - **GitHub Copilot** - AI-powered code assistance
+   - **PowerShell** - PowerShell language support
+3. Clone or open this repository in VS Code:
+   ```powershell
+   git clone <repository-url>
+   cd UnifiedEngineeringCustomizationFramework
+   code .
+   ```
+
+## Using the UE Customization Manager Agent
+
+This repository includes a **GitHub Copilot agent** (`@ue-customization-manager`) that provides intelligent assistance for managing your UE customization environment. The agent understands the entire workflow and can guide you through setup, add-in creation, and cleanup operations.
+
+### What the Agent Does
+
+The UE Customization Manager agent:
+- **Guides script selection** - Recommends the correct script based on your intent
+- **Explains workflows** - Helps you understand the proper sequence of operations
+- **Validates operations** - Warns about destructive operations and validates parameters
+- **Troubleshoots issues** - Provides context-aware assistance based on README documentation
+- **Launches UE** - Can start AVEVA Unified Engineering when requested
+- **Manages the lifecycle** - From initial setup through add-in creation to final cleanup
+
+### Sample Commands for the Agent
+
+You can interact with the agent using natural language in the GitHub Copilot chat. Here are example commands:
+
+#### Initial Setup
+```
+@ue-customization-manager I need to set up a new customization environment with an add-in called "DataExporter"
+
+@ue-customization-manager What do I need to do before creating my first add-in?
+
+@ue-customization-manager Set up the environment without creating an add-in yet
+```
+
+#### Creating Add-ins
+```
+@ue-customization-manager Create a new add-in named "ReportGenerator"
+
+@ue-customization-manager I want to add multiple add-ins: "ToolOne", "ToolTwo", and "ToolThree"
+
+@ue-customization-manager What are the naming rules for add-ins?
+```
+
+#### Managing Add-ins
+```
+@ue-customization-manager Remove the "OldAddin" add-in
+
+@ue-customization-manager How do I delete an add-in I no longer need?
+
+@ue-customization-manager List all the add-ins in my environment
+```
+
+#### Running UE
+```
+@ue-customization-manager Start UE
+
+@ue-customization-manager Launch unified engineering
+
+@ue-customization-manager Run ue
+```
+
+#### Cleanup Operations
+```
+@ue-customization-manager Clean up my environment
+
+@ue-customization-manager I'm done with this project, how do I reset everything?
+
+@ue-customization-manager Clear the environment but keep the template
+```
+
+#### Troubleshooting
+```
+@ue-customization-manager I'm getting an error about UE command not found
+
+@ue-customization-manager The script says the environment doesn't exist
+
+@ue-customization-manager What files will be deleted if I run Clear?
+```
+
+### Benefits of Using the Agent
+
+- **Safer operations** - The agent warns before destructive operations
+- **Faster workflow** - No need to remember exact script names or parameters
+- **Better understanding** - Explains what each operation does and why
+- **Context-aware** - Knows the state of your environment and suggests appropriate next steps
+- **Error prevention** - Validates parameters before running scripts
+
 ## Overview
 
 The scripts automate the process of:
