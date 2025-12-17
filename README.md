@@ -207,7 +207,9 @@ CustomizationRootDir/
 **Purpose:** Creates a new add-in configuration and source code by copying and renaming the TemplateAddIn folder.
 
 **Parameters:**
+**Parameters:**
 - `AddinName` (required): Name of the add-in to create. Must contain only letters A-Z or a-z.
+- `Template` (optional): Name of the template to use (e.g., "TemplateAddIn"). If not provided, the user will be prompted to select from available templates.
 
 **Validation Rules:**
 - `AddinName` must contain only letters A-Z or a-z. No spaces, numbers, or special characters allowed.
@@ -215,8 +217,11 @@ CustomizationRootDir/
 **Usage:**
 
 ```powershell
-# Create an add-in with default directory
+# Create an add-in and select template from prompt
 .\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin"
+
+# Create an add-in with a specific template
+.\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin" -Template "TemplateAddIn"
 
 # Create another add-in
 .\scripts\New-UEAddin.ps1 -AddinName "MyThirdAddin"
@@ -224,19 +229,20 @@ CustomizationRootDir/
 
 **What it does:**
 1. Validates that `AddinName` contains only A-Z/a-z characters
-2. Validates the customization environment exists
-3. Adds the add-in name to `DesignAddins.xml`
-4. Adds a CustomizationFile entry to `DesignCustomization.xml`
-5. Creates a new `.uic` (User Interface Customization) file with:
+2. If no template is specified, displays available templates from the `templates/` folder and prompts the user to select one
+3. Validates the customization environment exists
+4. Adds the add-in name to `DesignAddins.xml`
+5. Adds a CustomizationFile entry to `DesignCustomization.xml`
+6. Creates a new `.uic` (User Interface Customization) file with:
    - A StateButtonTool with caption "${AddinName}Button"
    - A Tab with the add-in name
    - A Group for organizing tools
-6. **Copies the TemplateAddIn folder** from `templates/TemplateAddIn` to `source/[AddinName]`
+7. **Copies the selected template folder** from `templates/[TemplateName]` to `source/[AddinName]`
    - Uses robocopy to avoid locked files
    - **Excludes directories**: bin, obj, .vs, logs, log
    - **Excludes files**: *.user, *.suo, *.rsuser, *.userprefs, *.pdb, *.ipdb, *.iobj, *.obj, *.pch, *.log, *.tlog, *.tmp, *.cache, *.ilk
-7. Renames all files and folders containing "TemplateAddIn" to the new add-in name
-8. Replaces all text occurrences of "TemplateAddIn" within the copied folder with the new add-in name
+8. Renames all files and folders containing the template name to the new add-in name
+9. Replaces all text occurrences of the template name within the copied folder with the new add-in name
 
 ---
 

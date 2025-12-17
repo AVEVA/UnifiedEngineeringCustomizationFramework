@@ -750,6 +750,10 @@ function Resolve-ExistingEnvironment {
             .PARAMETER AddinName
                 The name of the add-in (letters only).
 
+            .PARAMETER Template
+                The name of the template to use. If not provided, the user will be 
+                prompted to select from available templates.
+
             .PARAMETER Force
                 If set, skips confirmations where applicable.
             #>
@@ -757,6 +761,9 @@ function Resolve-ExistingEnvironment {
             param (
                 [Parameter(Mandatory = $true)]
                 [string]$AddinName,
+
+                [Parameter(Mandatory = $false)]
+                [string]$Template,
 
                 [Parameter(Mandatory = $false)]
                 [switch]$Force
@@ -820,11 +827,51 @@ function Resolve-ExistingEnvironment {
             Add-UECustomizationFileEntry -XmlDoc $designCustomizationXml -Name $AddinName -Path $uicPath
             $designCustomizationXml.Save($designCustomizationXmlPath)
 
-            Write-Host "Copying TemplateAddIn and renaming to '$AddinName'..." -ForegroundColor Cyan
-            $sourceTemplateDir = Join-Path -Path $CustomizationRootDir -ChildPath "templates/TemplateAddIn"
+            Write-Host "Copying template and renaming to '$AddinName'..." -ForegroundColor Cyan
+            $CustomizationRootDir = Split-Path -Path $PSScriptRoot -Parent
+            $templatesDir = Join-Path -Path $CustomizationRootDir -ChildPath "templates"
+
+            # If template not specified, prompt user to select
+            if ([string]::IsNullOrWhiteSpace($Template)) {
+                $availableTemplates = @(Get-ChildItem -Path $templatesDir -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
+                
+                if ($availableTemplates.Count -eq 0) {
+                    $exception = [System.IO.DirectoryNotFoundException]::new("No templates found in: $templatesDir")
+                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                        $exception,
+                        'NoTemplatesAvailable',
+                        [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                        $templatesDir
+                    )
+                    $PSCmdlet.ThrowTerminatingError($errorRecord)
+                }
+
+                Write-Host "Available templates:" -ForegroundColor Cyan
+                for ($i = 0; $i -lt $availableTemplates.Count; $i++) {
+                    Write-Host "$($i + 1). $($availableTemplates[$i])"
+                }
+
+                $selection = Read-Host "Select a template (enter number)"
+                
+                if (-not [int]::TryParse($selection, [ref]$null) -or $selection -lt 1 -or $selection -gt $availableTemplates.Count) {
+                    $exception = [System.ArgumentException]::new("Invalid selection. Please select a number between 1 and $($availableTemplates.Count).")
+                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                        $exception,
+                        'InvalidTemplateSelection',
+                        [System.Management.Automation.ErrorCategory]::InvalidArgument,
+                        $selection
+                    )
+                    $PSCmdlet.ThrowTerminatingError($errorRecord)
+                }
+
+                $Template = $availableTemplates[$selection - 1]
+                Write-Host "Selected template: $Template" -ForegroundColor Green
+            }
+
+            $sourceTemplateDir = Join-Path -Path $templatesDir -ChildPath $Template
             $targetAddinDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
             if (-not (Test-Path -Path $sourceTemplateDir)) {
-                $exception = [System.IO.DirectoryNotFoundException]::new("TemplateAddIn folder not found at: $sourceTemplateDir")
+                $exception = [System.IO.DirectoryNotFoundException]::new("Template folder not found at: $sourceTemplateDir")
                 $errorRecord = [System.Management.Automation.ErrorRecord]::new(
                     $exception,
                     'TemplateFolderMissing',
@@ -852,15 +899,15 @@ function Resolve-ExistingEnvironment {
                 $PSCmdlet.ThrowTerminatingError($errorRecord)
             }
 
-            $itemsToRename = Get-ChildItem -Path $targetAddinDir -Recurse -Force | Where-Object { $_.Name -like '*TemplateAddIn*' }
+            $itemsToRename = Get-ChildItem -Path $targetAddinDir -Recurse -Force | Where-Object { $_.Name -like "*$Template*" }
             foreach ($item in $itemsToRename) {
-                $newName = $item.Name -replace 'TemplateAddIn', $AddinName
+                $newName = $item.Name -replace [regex]::Escape($Template), $AddinName
                 Rename-Item -Path $item.FullName -NewName $newName -Force
             }
 
             $filesToEdit = Get-ChildItem -Path $targetAddinDir -Recurse -File -Force
             foreach ($file in $filesToEdit) {
-                (Get-Content $file.FullName -Raw) -replace 'TemplateAddIn', $AddinName | Set-Content $file.FullName -Encoding UTF8
+                (Get-Content $file.FullName -Raw) -replace [regex]::Escape($Template), $AddinName | Set-Content $file.FullName -Encoding UTF8
             }
 
             Write-Host "Add-in '$AddinName' created successfully." -ForegroundColor Green

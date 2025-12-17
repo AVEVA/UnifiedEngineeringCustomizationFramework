@@ -61,7 +61,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 - "After setup completes, you can create add-ins using New-UEAddin.ps1"
 
 ### New-UEAddin.ps1
-**Purpose**: Creates a new add-in configuration and source code by copying, renaming, and customizing the TemplateAddIn folder.
+**Purpose**: Creates a new add-in configuration and source code by copying, renaming, and customizing a template folder.
 
 **When to use**:
 - After Setup-UECustomizationEnvironment.ps1 has been run
@@ -70,6 +70,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 
 **Key parameters**:
 - -AddinName (mandatory): Name of the add-in to create
+- -Template (optional): Name of the template to use. If not specified, user will be prompted to select from available templates
 - CustomizationRootDir is automatically set to the parent of the scripts folder (non-configurable)
 
 **Validation**:
@@ -77,17 +78,19 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 
 **Important notes**:
 - Requires existing customization environment (will fail if Setup hasn't been run)
+- If no template is specified, displays available templates from templates/ folder and prompts user to select
 - Creates XML entries in DesignAddins.xml and DesignCustomization.xml
 - Creates corresponding .uic file with StateButtonTool, Tab, and Groups
-- **Copies source/TemplateAddIn/ to source/[AddinName]/** using robocopy
+- **Copies templates/[TemplateName]/ to source/[AddinName]/** using robocopy
 - Excludes build artifacts (.vs, bin, obj, logs, log directories)
 - Excludes compiler/cache files (*.user, *.suo, *.pdb, etc.)
-- Renames all files/folders/references containing 'TemplateAddIn' to the new add-in name
-- Replaces all text occurrences of 'TemplateAddIn' in copied files with the new add-in name
-- Can be called multiple times for different add-ins
+- Renames all files/folders/references containing the template name to the new add-in name
+- Replaces all text occurrences of the template name in copied files with the new add-in name
+- Can be called multiple times for different add-ins, with same or different templates
 
 **Example guidance**:
 - "To add a new add-in named 'MyAddin' to your environment, run this with -AddinName MyAddin"
+- "If you don't specify a template, you'll be prompted to choose from available ones"
 - "Each add-in needs a unique name that will be referenced in XML configuration files"
 
 ### Remove-UEAddin.ps1
