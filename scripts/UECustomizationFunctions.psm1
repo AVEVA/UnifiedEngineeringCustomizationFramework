@@ -542,4 +542,443 @@ function Resolve-ExistingEnvironment {
     }
 }
 
+        function Clear-UECustomizationEnvironment {
+            <#
+            .SYNOPSIS
+                Cleans up the UE customization environment folders.
+
+            .DESCRIPTION
+                Deletes the samples, addins, and any add-in folders (except TemplateAddIn)
+                under source. Prompts unless -Force is provided.
+
+            .PARAMETER Force
+                If specified, deletes without confirmation.
+
+            .OUTPUTS
+                System.Void
+            #>
+            [CmdletBinding()]
+            param (
+                [Parameter(Mandatory = $false)]
+                [switch]$Force
+            )
+
+            $CustomizationRootDir = Split-Path -Path $PSScriptRoot -Parent
+            Write-Host "Cleaning customization environment..." -ForegroundColor Cyan
+            Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
+
+            $samplesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "samples"
+            $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
+            $sourceFolder = Join-Path -Path $CustomizationRootDir -ChildPath "source"
+
+            $foldersToCheck = @($samplesFolder, $addinsFolder)
+            $existingFolders = @($foldersToCheck | Where-Object { Test-Path -Path $_ })
+
+            $sourceAddInFolders = @()
+            if (Test-Path -Path $sourceFolder) {
+                $sourceAddInFolders = Get-ChildItem -Path $sourceFolder -Directory | Where-Object { $_.Name -ne 'TemplateAddIn' }
+            }
+
+            if ($existingFolders.Count -eq 0 -and $sourceAddInFolders.Count -eq 0) {
+                Write-Host "No folders to clean. Environment is already clean." -ForegroundColor Green
+                return
+            }
+
+            Write-Host "The following folders will be deleted:" -ForegroundColor Yellow
+            $existingFolders | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
+            $sourceAddInFolders | ForEach-Object { Write-Host "  - $($_.FullName)" -ForegroundColor Yellow }
+
+            if (-not $Force) {
+                $response = Read-Host "Do you want to delete these folders? (y/n)"
+                if ($response -ne 'y' -and $response -ne 'Y') {
+                    Write-Host "Cleanup cancelled." -ForegroundColor Yellow
+                    return
+                }
+            }
+
+            Write-Host "Deleting folders..." -ForegroundColor Yellow
+            foreach ($folder in $existingFolders) {
+                try {
+                    Remove-Item -Path $folder -Recurse -Force
+                    Write-Host "  Deleted: $folder" -ForegroundColor Green
+                }
+                catch {
+                    Write-Warning "Failed to delete: $folder. Error: $($_.Exception.Message)"
+                }
+            }
+
+            foreach ($folder in $sourceAddInFolders) {
+                try {
+                    Remove-Item -Path $folder.FullName -Recurse -Force
+                    Write-Host "  Deleted: $($folder.FullName)" -ForegroundColor Green
+                }
+                catch {
+                    Write-Warning "Failed to delete: $($folder.FullName). Error: $($_.Exception.Message)"
+                }
+            }
+
+            Write-Host "Removing environment configuration file..." -ForegroundColor Cyan
+            $rootPath = Split-Path -Path $PSScriptRoot -Parent
+            $configPath = Join-Path -Path $rootPath -ChildPath "environment.json"
+            
+            if (Test-Path -Path $configPath) {
+                Remove-Item -Path $configPath -Force -ErrorAction SilentlyContinue
+                Write-Host "Environment configuration file removed." -ForegroundColor Green
+            }
+
+            Write-Host "Cleanup complete." -ForegroundColor Green
+        }
+
+        function Add-UEAddinStringEntry {
+            [CmdletBinding()]
+            param (
+                [Parameter(Mandatory = $true)]
+                [xml]$XmlDoc,
+
+                [Parameter(Mandatory = $true)]
+                [string]$Value
+            )
+            $strings = $XmlDoc.SelectNodes("//string")
+            foreach ($s in $strings) {
+                if ($s.InnerText -eq $Value) { return }
+            }
+            $newNode = $XmlDoc.CreateElement("string")
+            $newNode.InnerText = $Value
+            $XmlDoc.DocumentElement.AppendChild($newNode) | Out-Null
+        }
+
+        function Add-UECustomizationFileEntry {
+            [CmdletBinding()]
+            param (
+                [Parameter(Mandatory = $true)]
+                [xml]$XmlDoc,
+
+                [Parameter(Mandatory = $true)]
+                [string]$Name,
+
+                [Parameter(Mandatory = $true)]
+                [string]$Path
+            )
+            $nodes = $XmlDoc.SelectNodes("//UICustomizationFiles/CustomizationFile")
+            foreach ($n in $nodes) {
+                if ($n.GetAttribute("Name") -eq $Name -and $n.GetAttribute("Path") -eq $Path) { return }
+            }
+            $container = $XmlDoc.SelectSingleNode("//UICustomizationFiles")
+            if (-not $container) {
+                $container = $XmlDoc.CreateElement("UICustomizationFiles")
+                $XmlDoc.DocumentElement.AppendChild($container) | Out-Null
+            }
+            $newNode = $XmlDoc.CreateElement("CustomizationFile")
+            $newNode.SetAttribute("Name", $Name)
+            $newNode.SetAttribute("Path", $Path)
+            $container.AppendChild($newNode) | Out-Null
+        }
+
+        function New-UEAddin {
+            <#
+            .SYNOPSIS
+                Creates a new UE add-in (XML entries, UIC file, and source copy).
+
+            .PARAMETER AddinName
+                The name of the add-in (letters only).
+
+            .PARAMETER Force
+                If set, skips confirmations where applicable.
+            #>
+            [CmdletBinding()]
+            param (
+                [Parameter(Mandatory = $true)]
+                [string]$AddinName,
+
+                [Parameter(Mandatory = $false)]
+                [switch]$Force
+            )
+
+            if ($AddinName -notmatch '^[A-Za-z]+$') {
+                $exception = [System.ArgumentException]::new("AddinName must only contain letters A-Z or a-z, with no spaces or special characters.")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'InvalidAddinName',
+                    [System.Management.Automation.ErrorCategory]::InvalidArgument,
+                    $AddinName
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            $CustomizationRootDir = Split-Path -Path $PSScriptRoot -Parent
+            Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
+            $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
+            if (-not (Test-Path -Path $addinsFolder)) {
+                $exception = [System.IO.DirectoryNotFoundException]::new("Addins folder not found at: $addinsFolder. Run setup first.")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'AddinsFolderMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $addinsFolder
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            $designAddInsXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignAddins.xml"
+            if (-not (Test-Path -Path $designAddInsXmlPath)) {
+                $exception = [System.IO.FileNotFoundException]::new("DesignAddins.xml not found at: $designAddInsXmlPath")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'DesignAddinsXmlMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $designAddInsXmlPath
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+            [xml]$designAddInsXml = Get-Content -Path $designAddInsXmlPath
+            Write-Host "Updating DesignAddins.xml entries for '$AddinName'..." -ForegroundColor Cyan
+            Add-UEAddinStringEntry -XmlDoc $designAddInsXml -Value $AddinName
+            $designAddInsXml.Save($designAddInsXmlPath)
+
+            $designCustomizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignCustomization.xml"
+            if (-not (Test-Path -Path $designCustomizationXmlPath)) {
+                $exception = [System.IO.FileNotFoundException]::new("DesignCustomization.xml not found at: $designCustomizationXmlPath")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'DesignCustomizationXmlMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $designCustomizationXmlPath
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+            [xml]$designCustomizationXml = Get-Content -Path $designCustomizationXmlPath
+            $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
+            Write-Host "Updating DesignCustomization.xml entries for '$AddinName'..." -ForegroundColor Cyan
+            Add-UECustomizationFileEntry -XmlDoc $designCustomizationXml -Name $AddinName -Path $uicPath
+            $designCustomizationXml.Save($designCustomizationXmlPath)
+
+            Write-Host "Creating UIC file for '$AddinName'..." -ForegroundColor Cyan
+            $uicContent = @"
+<?xml version="1.0" encoding="utf-8"?>
+<UserInterfaceCustomization xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="www.aveva.com">
+  <Version>1.0</Version>
+  <FormsMetaData />
+  <Tools>
+    <StateButtonTool Name="${AddinName}.StateButton1">
+      <Command>
+        <Type>Instance</Type>
+        <Key>${AddinName}.ShowWindow</Key>
+        <Arguments />
+      </Command>
+      <Image />
+      <Caption>${AddinName}Button</Caption>
+      <HelpContext />
+      <DisplayStyle>Default</DisplayStyle>
+    </StateButtonTool>
+  </Tools>
+  <InstanceTools />
+  <MenuBar />
+  <CommandBars />
+  <TaskPanes />
+  <ContextMenus />
+  <AreaLeftTools />
+  <AreaRightTools />
+  <FooterTools />
+  <NavigationMenuTools />
+  <QATTools />
+  <ContextualTabGroups />
+  <TabToolbarTools />
+  <Tabs>
+    <Tab Name="${AddinName}.Tab0">
+      <Caption>${AddinName}</Caption>
+      <ContextualTabGroup>
+        <Item>None</Item>
+      </ContextualTabGroup>
+      <Groups>
+        <Group Name="${AddinName}.${AddinName}Group1">
+          <Tools>
+            <Tool Name="${AddinName}.StateButton1" />
+          </Tools>
+          <Caption>${AddinName}</Caption>
+        </Group>
+      </Groups>
+    </Tab>
+  </Tabs>
+  <MiniToolbarTools />
+  <Namespace>${AddinName}</Namespace>
+</UserInterfaceCustomization>
+"@
+            Set-Content -Path $uicPath -Value $uicContent -Encoding UTF8
+
+            Write-Host "Copying TemplateAddIn and renaming to '$AddinName'..." -ForegroundColor Cyan
+            $sourceTemplateDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/TemplateAddIn"
+            $targetAddinDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
+            if (-not (Test-Path -Path $sourceTemplateDir)) {
+                $exception = [System.IO.DirectoryNotFoundException]::new("TemplateAddIn folder not found at: $sourceTemplateDir")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'TemplateFolderMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $sourceTemplateDir
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            $excludeDirs = @('bin', 'obj', '.vs', 'logs', 'log')
+            $excludeFiles = @('*.user', '*.suo', '*.rsuser', '*.userprefs', '*.pdb', '*.ipdb', '*.iobj', '*.obj', '*.pch', '*.log', '*.tlog', '*.tmp', '*.cache', '*.ilk')
+            $xdArgs = $excludeDirs | ForEach-Object { '/XD', $_ }
+            $xfArgs = $excludeFiles | ForEach-Object { '/XF', $_ }
+            $robocopyArgs = @($sourceTemplateDir, $targetAddinDir, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/R:2', '/W:1') + $xdArgs + $xfArgs
+            $robocopyResult = & robocopy @robocopyArgs
+            $rc = $LASTEXITCODE
+            if ($rc -ge 8) {
+                $exception = [System.InvalidOperationException]::new("Robocopy failed with exit code $rc while copying template.")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'RobocopyFailed',
+                    [System.Management.Automation.ErrorCategory]::InvalidOperation,
+                    $rc
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            $itemsToRename = Get-ChildItem -Path $targetAddinDir -Recurse -Force | Where-Object { $_.Name -like '*TemplateAddIn*' }
+            foreach ($item in $itemsToRename) {
+                $newName = $item.Name -replace 'TemplateAddIn', $AddinName
+                Rename-Item -Path $item.FullName -NewName $newName -Force
+            }
+
+            $filesToEdit = Get-ChildItem -Path $targetAddinDir -Recurse -File -Force
+            foreach ($file in $filesToEdit) {
+                (Get-Content $file.FullName -Raw) -replace 'TemplateAddIn', $AddinName | Set-Content $file.FullName -Encoding UTF8
+            }
+
+            Write-Host "Add-in '$AddinName' created successfully." -ForegroundColor Green
+        }
+
+        function Remove-UEAddinStringEntry {
+            [CmdletBinding()]
+            param (
+                [Parameter(Mandatory = $true)]
+                [xml]$XmlDoc,
+
+                [Parameter(Mandatory = $true)]
+                [string]$Value
+            )
+            $strings = $XmlDoc.SelectNodes("//string")
+            foreach ($s in $strings) {
+                if ($s.InnerText -eq $Value) {
+                    $s.ParentNode.RemoveChild($s) | Out-Null
+                    return $true
+                }
+            }
+            return $false
+        }
+
+        function Remove-UECustomizationFileEntry {
+            [CmdletBinding()]
+            param (
+                [Parameter(Mandatory = $true)]
+                [xml]$XmlDoc,
+
+                [Parameter(Mandatory = $true)]
+                [string]$Name
+            )
+            $nodes = $XmlDoc.SelectNodes("//UICustomizationFiles/CustomizationFile")
+            foreach ($n in $nodes) {
+                if ($n.GetAttribute("Name") -eq $Name) {
+                    $n.ParentNode.RemoveChild($n) | Out-Null
+                    return $true
+                }
+            }
+            return $false
+        }
+
+        function Remove-UEAddin {
+            <#
+            .SYNOPSIS
+                Removes UE add-in entries and files.
+
+            .PARAMETER AddinName
+                The add-in name to remove.
+
+            .PARAMETER Force
+                Skip confirmation.
+            #>
+            [CmdletBinding()]
+            param (
+                [Parameter(Mandatory = $true)]
+                [string]$AddinName,
+
+                [Parameter(Mandatory = $false)]
+                [switch]$Force
+            )
+
+            if ($AddinName -notmatch '^[A-Za-z]+$') {
+                $exception = [System.ArgumentException]::new("AddinName must only contain letters A-Z or a-z, with no spaces or special characters.")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'InvalidAddinName',
+                    [System.Management.Automation.ErrorCategory]::InvalidArgument,
+                    $AddinName
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            $CustomizationRootDir = Split-Path -Path $PSScriptRoot -Parent
+            Write-Host "Removing add-in '$AddinName'..." -ForegroundColor Cyan
+            Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
+
+            $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
+            if (-not (Test-Path -Path $addinsFolder)) {
+                $exception = [System.IO.DirectoryNotFoundException]::new("Addins folder not found at: $addinsFolder")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'AddinsFolderMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $addinsFolder
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            if (-not $Force) {
+                $response = Read-Host "Are you sure you want to remove add-in '$AddinName'? (y/n)"
+                if ($response -ne 'y' -and $response -ne 'Y') {
+                    Write-Host "Remove cancelled." -ForegroundColor Yellow
+                    return
+                }
+            }
+
+            $designAddInsXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignAddins.xml"
+            if (Test-Path -Path $designAddInsXmlPath) {
+                [xml]$designAddInsXml = Get-Content -Path $designAddInsXmlPath
+                Write-Host "Removing entry from DesignAddins.xml..." -ForegroundColor Cyan
+                $removed = Remove-UEAddinStringEntry -XmlDoc $designAddInsXml -Value $AddinName
+                if ($removed) { $designAddInsXml.Save($designAddInsXmlPath); Write-Host "  Removed from DesignAddins.xml" -ForegroundColor Green }
+                else { Write-Host "  Entry not found in DesignAddins.xml" -ForegroundColor Yellow }
+            } else { Write-Warning "DesignAddins.xml not found at: $designAddInsXmlPath" }
+
+            $designCustomizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignCustomization.xml"
+            if (Test-Path -Path $designCustomizationXmlPath) {
+                [xml]$designCustomizationXml = Get-Content -Path $designCustomizationXmlPath
+                Write-Host "Removing entry from DesignCustomization.xml..." -ForegroundColor Cyan
+                $removed = Remove-UECustomizationFileEntry -XmlDoc $designCustomizationXml -Name $AddinName
+                if ($removed) { $designCustomizationXml.Save($designCustomizationXmlPath); Write-Host "  Removed from DesignCustomization.xml" -ForegroundColor Green }
+                else { Write-Host "  Entry not found in DesignCustomization.xml" -ForegroundColor Yellow }
+            } else { Write-Warning "DesignCustomization.xml not found at: $designCustomizationXmlPath" }
+
+            $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
+            if (Test-Path -Path $uicPath) {
+                Write-Host "Deleting UIC file..." -ForegroundColor Cyan
+                try { Remove-Item -Path $uicPath -Force; Write-Host "  Deleted: $uicPath" -ForegroundColor Green }
+                catch { Write-Warning "Failed to delete UIC file: $uicPath. Error: $($_.Exception.Message)" }
+            } else { Write-Host "  UIC file not found: $uicPath" -ForegroundColor Yellow }
+
+            $addinSourceDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
+            if (Test-Path -Path $addinSourceDir) {
+                Write-Host "Deleting add-in source folder: $addinSourceDir" -ForegroundColor Cyan
+                try { Remove-Item -Path $addinSourceDir -Recurse -Force; Write-Host "  Deleted: $addinSourceDir" -ForegroundColor Green }
+                catch { Write-Warning "Failed to delete add-in source folder: $addinSourceDir. Error: $($_.Exception.Message)" }
+            } else { Write-Host "  Add-in source folder not found: $addinSourceDir" -ForegroundColor Yellow }
+
+            Write-Host "Add-in '$AddinName' removed successfully." -ForegroundColor Green
+        }
+
+        Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Resolve-ExistingEnvironment, Clear-UECustomizationEnvironment, New-UEAddin, Remove-UEAddin
+
 Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Resolve-ExistingEnvironment
