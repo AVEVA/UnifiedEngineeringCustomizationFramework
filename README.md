@@ -195,7 +195,9 @@ CustomizationRootDir/
 4. Extracts samples from samples.zip
 5. Copies configuration files (DesignAddins.xml, DesignCustomization.xml) to addins folder
 6. Optionally calls `New-UEAddin.ps1` if `AddinName` is provided
-7. Cleans up existing folders if they exist (prompts user unless overridden by calling script)
+7. If environment already exists, prompts user to either:
+   - **Re-establish**: Restore environment variables from the existing configuration
+   - **Full setup**: Clean samples and addins folders, then rebuild (source folder is preserved)
 
 **Requirements:**
 - PowerShell 5.0 or higher
@@ -276,7 +278,7 @@ CustomizationRootDir/
 
 ### 4. Clear-UECustomizationEnvironment.ps1
 
-**Purpose:** Cleans up the customization environment by removing all generated folders while preserving the TemplateAddIn template and configuration.
+**Purpose:** Cleans up the customization environment by removing the samples and addins folders. The source folder with custom add-in projects is preserved for selective removal.
 
 **Parameters:**
 - `Force` (optional): Deletes folders without prompting for confirmation.
@@ -292,12 +294,13 @@ CustomizationRootDir/
 ```
 
 **What it does:**
-1. Removes all generated folders:
-   - `samples/` (entire folder)
-   - `addins/` (entire folder, except DesignAddins.xml and DesignCustomization.xml)
-   - `source/[AddinName]/` (all generated add-in source folders)
-2. Prompts for confirmation (unless `-Force` is used)
-3. Leaves repo structure intact (templates/, scripts/, etc.) for future use
+1. Removes generated folders:
+   - `samples/` (entire folder - extracted sample code)
+   - `addins/` (entire folder - unpacked reference files)
+2. **Preserves the `source/` folder** - Your custom add-in projects are kept intact
+3. Prompts for confirmation (unless `-Force` is used)
+4. To remove individual add-ins from the `source/` folder, use **Remove-UEAddin.ps1**
+5. Leaves repo structure intact (templates/, scripts/, etc.) for future use
 
 ---
 

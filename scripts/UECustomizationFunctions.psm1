@@ -632,8 +632,9 @@ function Resolve-ExistingEnvironment {
                 Cleans up the UE customization environment folders.
 
             .DESCRIPTION
-                Deletes the samples, addins, and any add-in folders (except TemplateAddIn)
-                under source. Prompts unless -Force is provided.
+                Deletes the samples and addins folders. The source folder containing
+                custom add-in projects is preserved; use Remove-UEAddin to delete
+                individual add-ins. Prompts unless -Force is provided.
 
             .PARAMETER Force
                 If specified, deletes without confirmation.
@@ -653,24 +654,17 @@ function Resolve-ExistingEnvironment {
 
             $samplesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "samples"
             $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
-            $sourceFolder = Join-Path -Path $CustomizationRootDir -ChildPath "source"
 
             $foldersToCheck = @($samplesFolder, $addinsFolder)
             $existingFolders = @($foldersToCheck | Where-Object { Test-Path -Path $_ })
 
-            $sourceItems = @()
-            if (Test-Path -Path $sourceFolder) {
-                $sourceItems = Get-ChildItem -Path $sourceFolder | Where-Object { $_.Name -ne 'README.md' }
-            }
-
-            if ($existingFolders.Count -eq 0 -and $sourceItems.Count -eq 0) {
+            if ($existingFolders.Count -eq 0) {
                 Write-Host "No folders to clean. Environment is already clean." -ForegroundColor Green
                 return
             }
 
             Write-Host "The following items will be deleted:" -ForegroundColor Yellow
             $existingFolders | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
-            $sourceItems | ForEach-Object { Write-Host "  - $($_.FullName)" -ForegroundColor Yellow }
 
             if (-not $Force) {
                 $response = Read-Host "Do you want to delete these folders? (y/n)"
@@ -688,16 +682,6 @@ function Resolve-ExistingEnvironment {
                 }
                 catch {
                     Write-Warning "Failed to delete: $folder. Error: $($_.Exception.Message)"
-                }
-            }
-
-            foreach ($item in $sourceItems) {
-                try {
-                    Remove-Item -Path $item.FullName -Recurse -Force
-                    Write-Host "  Deleted: $($item.FullName)" -ForegroundColor Green
-                }
-                catch {
-                    Write-Warning "Failed to delete: $($item.FullName). Error: $($_.Exception.Message)"
                 }
             }
 
