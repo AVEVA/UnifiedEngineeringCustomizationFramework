@@ -286,5 +286,94 @@ Describe 'UECustomizationFunctions Module' {
             { Invoke-AddinCreation -AddinName 'TestAddin' -ScriptPath 'C:\nonexistent\New-UEAddin.ps1' } | Should -Throw
         }
     }
-}
 
+    Context 'Update-SampleCsprojReferences' {
+        It 'adds ReferencePath and PostBuildEvent PropertyGroups to csproj files' {
+            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            try {
+                $csprojPath = Join-Path $temp.FullName 'TestProject.csproj'
+                $csprojContent = @'
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+  </PropertyGroup>
+</Project>
+'@
+                Set-Content -Path $csprojPath -Value $csprojContent -Encoding UTF8
+
+                Update-SampleCsprojReferences -SamplesFolder $temp.FullName
+
+                [xml]$updatedXml = Get-Content -Path $csprojPath
+                $refPathNode = $updatedXml.SelectSingleNode("//PropertyGroup/ReferencePath")
+                $refPathNode | Should -Not -BeNullOrEmpty
+                $refPathNode.InnerText | Should -Be '$(UNIFIED_ENGINEERING_REFERENCE_PATH)'
+                
+                $postBuildNode = $updatedXml.SelectSingleNode("//PropertyGroup/PostBuildEvent")
+                $postBuildNode | Should -Not -BeNullOrEmpty
+                $postBuildNode.InnerText | Should -Be 'copy /Y "$(TargetPath)" "$(SolutionDir)\..\..\addins\$(TargetFileName)"'
+            }
+            finally {
+                Remove-Item -Path $temp.FullName -Recurse -Force
+            }
+        }
+
+        It 'does not duplicate PropertyGroup if already exists' {
+            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            try {
+                $csprojPath = Join-Path $temp.FullName 'TestProject.csproj'
+                $csprojContent = @'
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
+  <PropertyGroup>
+    <ReferencePath>$(UNIFIED_ENGINEERING_REFERENCE_PATH)</ReferencePath>
+  </PropertyGroup>
+</Project>
+'@
+                Set-Content -Path $csprojPath -Value $csprojContent -Encoding UTF8
+
+                Update-SampleCsprojReferences -SamplesFolder $temp.FullName
+
+                [xml]$updatedXml = Get-Content -Path $csprojPath
+                $refPathNodes = $updatedXml.SelectNodes("//PropertyGroup[ReferencePath]")
+                $refPathNodes.Count | Should -Be 1
+            }
+            finally {
+                Remove-Item -Path $temp.FullName -Recurse -Force
+            }
+        }
+
+        It 'updates multiple csproj files in nested directories' {
+            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            try {
+                $subdir = New-Item -Path (Join-Path $temp.FullName "SubProject") -ItemType Directory
+                
+                $csprojPath1 = Join-Path $temp.FullName 'Project1.csproj'
+                $csprojPath2 = Join-Path $subdir.FullName 'Project2.csproj'
+                
+                $csprojContent = @'
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
+  <PropertyGroup>
+    <Configuration>Debug</Configuration>
+  </PropertyGroup>
+</Project>
+'@
+                Set-Content -Path $csprojPath1 -Value $csprojContent -Encoding UTF8
+                Set-Content -Path $csprojPath2 -Value $csprojContent -Encoding UTF8
+
+                Update-SampleCsprojReferences -SamplesFolder $temp.FullName
+
+                [xml]$xml1 = Get-Content -Path $csprojPath1
+                [xml]$xml2 = Get-Content -Path $csprojPath2
+                
+                $xml1.SelectSingleNode("//PropertyGroup/ReferencePath") | Should -Not -BeNullOrEmpty
+                $xml2.SelectSingleNode("//PropertyGroup/ReferencePath") | Should -Not -BeNullOrEmpty
+            }
+            finally {
+                Remove-Item -Path $temp.FullName -Recurse -Force
+            }
+        }
+    }
+}

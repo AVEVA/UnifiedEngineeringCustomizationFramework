@@ -348,6 +348,56 @@ function Initialize-DirectoryStructure {
     New-Item -Path $AddinsFolder -ItemType Directory | Out-Null
 }
 
+function Update-SampleCsprojReferences {
+    <#
+    .SYNOPSIS
+        Updates .csproj files to include UNIFIED_ENGINEERING_REFERENCE_PATH and PostBuildEvent.
+
+    .DESCRIPTION
+        Finds all .csproj files in the specified folder and adds PropertyGroups for
+        ReferencePath pointing to $(UNIFIED_ENGINEERING_REFERENCE_PATH) and a
+        PostBuildEvent to copy the output DLL to the addins folder.
+
+    .PARAMETER SamplesFolder
+        The path to the folder containing .csproj files to update.
+
+    .EXAMPLE
+        Update-SampleCsprojReferences -SamplesFolder "C:\samples"
+    #>
+    [CmdletBinding()]
+    param (
+        [Parameter(Mandatory = $true)]
+        [string]$SamplesFolder
+    )
+
+    Write-Host "Updating .csproj files in samples..." -ForegroundColor Cyan
+    $csprojFiles = Get-ChildItem -Path $SamplesFolder -Filter "*.csproj" -Recurse -File
+    foreach ($csprojFile in $csprojFiles) {
+        [xml]$csprojXml = Get-Content -Path $csprojFile.FullName
+        
+        $existingRefPath = $csprojXml.SelectSingleNode("//PropertyGroup[ReferencePath]")
+        if (-not $existingRefPath) {
+            $newPropertyGroup = $csprojXml.CreateElement("PropertyGroup", $csprojXml.DocumentElement.NamespaceURI)
+            $refPathNode = $csprojXml.CreateElement("ReferencePath", $csprojXml.DocumentElement.NamespaceURI)
+            $refPathNode.InnerText = '$(UNIFIED_ENGINEERING_REFERENCE_PATH)'
+            $newPropertyGroup.AppendChild($refPathNode) | Out-Null
+            $csprojXml.Project.AppendChild($newPropertyGroup) | Out-Null
+        }
+        
+        $existingPostBuild = $csprojXml.SelectSingleNode("//PropertyGroup[PostBuildEvent]")
+        if (-not $existingPostBuild) {
+            $postBuildPropertyGroup = $csprojXml.CreateElement("PropertyGroup", $csprojXml.DocumentElement.NamespaceURI)
+            $postBuildNode = $csprojXml.CreateElement("PostBuildEvent", $csprojXml.DocumentElement.NamespaceURI)
+            $postBuildNode.InnerText = 'copy /Y "$(TargetPath)" "$(SolutionDir)\..\..\addins\$(TargetFileName)"'
+            $postBuildPropertyGroup.AppendChild($postBuildNode) | Out-Null
+            $csprojXml.Project.AppendChild($postBuildPropertyGroup) | Out-Null
+        }
+        
+        $csprojXml.Save($csprojFile.FullName)
+        Write-Verbose "Updated: $($csprojFile.Name)"
+    }
+}
+
 function Install-UEFiles {
     <#
     .SYNOPSIS
@@ -390,6 +440,8 @@ function Install-UEFiles {
     Write-Host "Extracting samples to $SamplesFolder..." -ForegroundColor Cyan
     Expand-Archive -Path $samplesZip -DestinationPath $SamplesFolder -Force
     Write-Verbose "Samples extracted successfully."
+
+    Update-SampleCsprojReferences -SamplesFolder $SamplesFolder
 
     Write-Host "Copying configuration files to addins folder..." -ForegroundColor Cyan
     Copy-Item -Path $designAddinsXml -Destination (Join-Path -Path $AddinsFolder -ChildPath "DesignAddins.xml") -Force
@@ -753,56 +805,9 @@ function Resolve-ExistingEnvironment {
             $designCustomizationXml.Save($designCustomizationXmlPath)
 
             Write-Host "Creating UIC file for '$AddinName'..." -ForegroundColor Cyan
-            $uicContent = @"
-<?xml version="1.0" encoding="utf-8"?>
-<UserInterfaceCustomization xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="www.aveva.com">
-  <Version>1.0</Version>
-  <FormsMetaData />
-  <Tools>
-    <StateButtonTool Name="${AddinName}.StateButton1">
-      <Command>
-        <Type>Instance</Type>
-        <Key>${AddinName}.ShowWindow</Key>
-        <Arguments />
-      </Command>
-      <Image />
-      <Caption>${AddinName}Button</Caption>
-      <HelpContext />
-      <DisplayStyle>Default</DisplayStyle>
-    </StateButtonTool>
-  </Tools>
-  <InstanceTools />
-  <MenuBar />
-  <CommandBars />
-  <TaskPanes />
-  <ContextMenus />
-  <AreaLeftTools />
-  <AreaRightTools />
-  <FooterTools />
-  <NavigationMenuTools />
-  <QATTools />
-  <ContextualTabGroups />
-  <TabToolbarTools />
-  <Tabs>
-    <Tab Name="${AddinName}.Tab0">
-      <Caption>${AddinName}</Caption>
-      <ContextualTabGroup>
-        <Item>None</Item>
-      </ContextualTabGroup>
-      <Groups>
-        <Group Name="${AddinName}.${AddinName}Group1">
-          <Tools>
-            <Tool Name="${AddinName}.StateButton1" />
-          </Tools>
-          <Caption>${AddinName}</Caption>
-        </Group>
-      </Groups>
-    </Tab>
-  </Tabs>
-  <MiniToolbarTools />
-  <Namespace>${AddinName}</Namespace>
-</UserInterfaceCustomization>
-"@
+            $templateUicPath = Join-Path -Path $CustomizationRootDir -ChildPath "templates/Template.uic"
+            $uicContent = Get-Content -Path $templateUicPath -Raw
+            $uicContent = $uicContent -replace 'TemplateAddIn', $AddinName
             Set-Content -Path $uicPath -Value $uicContent -Encoding UTF8
 
             Write-Host "Copying TemplateAddIn and renaming to '$AddinName'..." -ForegroundColor Cyan
