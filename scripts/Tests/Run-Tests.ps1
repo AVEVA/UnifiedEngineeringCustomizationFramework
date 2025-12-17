@@ -61,9 +61,9 @@ if ($CI) {
     $pesterArgs['CI'] = $true
 }
 
-Invoke-Pester @pesterArgs
+$pesterResult = Invoke-Pester @pesterArgs -PassThru
 
-if ($LASTEXITCODE -ne 0) {
+if ($pesterResult.FailedCount -gt 0) {
     exit 1
 }
 exit 0

@@ -374,25 +374,25 @@ function Update-SampleCsprojReferences {
     $csprojFiles = Get-ChildItem -Path $SamplesFolder -Filter "*.csproj" -Recurse -File
     foreach ($csprojFile in $csprojFiles) {
         [xml]$csprojXml = Get-Content -Path $csprojFile.FullName
-        
+
         $existingRefPath = $csprojXml.SelectSingleNode("//PropertyGroup[ReferencePath]")
         if (-not $existingRefPath) {
-            $newPropertyGroup = $csprojXml.CreateElement("PropertyGroup", $csprojXml.DocumentElement.NamespaceURI)
-            $refPathNode = $csprojXml.CreateElement("ReferencePath", $csprojXml.DocumentElement.NamespaceURI)
+            $newPropertyGroup = $csprojXml.CreateElement("PropertyGroup")
+            $refPathNode = $csprojXml.CreateElement("ReferencePath")
             $refPathNode.InnerText = '$(UNIFIED_ENGINEERING_REFERENCE_PATH)'
             $newPropertyGroup.AppendChild($refPathNode) | Out-Null
             $csprojXml.Project.AppendChild($newPropertyGroup) | Out-Null
         }
-        
+
         $existingPostBuild = $csprojXml.SelectSingleNode("//PropertyGroup[PostBuildEvent]")
         if (-not $existingPostBuild) {
-            $postBuildPropertyGroup = $csprojXml.CreateElement("PropertyGroup", $csprojXml.DocumentElement.NamespaceURI)
-            $postBuildNode = $csprojXml.CreateElement("PostBuildEvent", $csprojXml.DocumentElement.NamespaceURI)
+            $postBuildPropertyGroup = $csprojXml.CreateElement("PropertyGroup")
+            $postBuildNode = $csprojXml.CreateElement("PostBuildEvent")
             $postBuildNode.InnerText = 'copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"'
             $postBuildPropertyGroup.AppendChild($postBuildNode) | Out-Null
             $csprojXml.Project.AppendChild($postBuildPropertyGroup) | Out-Null
         }
-        
+
         $csprojXml.Save($csprojFile.FullName)
         Write-Verbose "Updated: $($csprojFile.Name)"
     }
@@ -978,6 +978,6 @@ function Resolve-ExistingEnvironment {
             Write-Host "Add-in '$AddinName' removed successfully." -ForegroundColor Green
         }
 
-        Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Resolve-ExistingEnvironment, Clear-UECustomizationEnvironment, New-UEAddin, Remove-UEAddin
+        Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Resolve-ExistingEnvironment, Clear-UECustomizationEnvironment, New-UEAddin, Remove-UEAddin, Update-SampleCsprojReferences
 
-Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Resolve-ExistingEnvironment
+    Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Resolve-ExistingEnvironment, Update-SampleCsprojReferences

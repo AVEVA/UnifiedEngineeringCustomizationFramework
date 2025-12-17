@@ -312,7 +312,7 @@ Describe 'UECustomizationFunctions Module' {
                 
                 $postBuildNode = $updatedXml.SelectSingleNode("//PropertyGroup/PostBuildEvent")
                 $postBuildNode | Should -Not -BeNullOrEmpty
-                $postBuildNode.InnerText | Should -Be 'copy /Y "$(TargetPath)" "$(SolutionDir)\..\..\addins\$(TargetFileName)"'
+                $postBuildNode.InnerText | Should -Be 'copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"'
             }
             finally {
                 Remove-Item -Path $temp.FullName -Recurse -Force

@@ -15,6 +15,7 @@
         'Set-EnvironmentConfiguration',
         'Initialize-DirectoryStructure',
         'Install-UEFiles',
+        'Update-SampleCsprojReferences',
         'Invoke-AddinCreation',
         'Invoke-EnvironmentCleanup',
         'Resolve-ExistingEnvironment',
