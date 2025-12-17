@@ -375,22 +375,25 @@ function Update-SampleCsprojReferences {
     foreach ($csprojFile in $csprojFiles) {
         [xml]$csprojXml = Get-Content -Path $csprojFile.FullName
 
-        $existingRefPath = $csprojXml.SelectSingleNode("//PropertyGroup[ReferencePath]")
+        $nsUri = $csprojXml.DocumentElement.NamespaceURI
+        $propertyGroupPath = "/*[local-name()='Project']/*[local-name()='PropertyGroup']"
+
+        $existingRefPath = $csprojXml.SelectSingleNode("$propertyGroupPath/*[local-name()='ReferencePath']")
         if (-not $existingRefPath) {
-            $newPropertyGroup = $csprojXml.CreateElement("PropertyGroup")
-            $refPathNode = $csprojXml.CreateElement("ReferencePath")
+            $newPropertyGroup = if ($nsUri) { $csprojXml.CreateElement("PropertyGroup", $nsUri) } else { $csprojXml.CreateElement("PropertyGroup") }
+            $refPathNode = if ($nsUri) { $csprojXml.CreateElement("ReferencePath", $nsUri) } else { $csprojXml.CreateElement("ReferencePath") }
             $refPathNode.InnerText = '$(UNIFIED_ENGINEERING_REFERENCE_PATH)'
             $newPropertyGroup.AppendChild($refPathNode) | Out-Null
-            $csprojXml.Project.AppendChild($newPropertyGroup) | Out-Null
+            $csprojXml.DocumentElement.AppendChild($newPropertyGroup) | Out-Null
         }
 
-        $existingPostBuild = $csprojXml.SelectSingleNode("//PropertyGroup[PostBuildEvent]")
+        $existingPostBuild = $csprojXml.SelectSingleNode("$propertyGroupPath/*[local-name()='PostBuildEvent']")
         if (-not $existingPostBuild) {
-            $postBuildPropertyGroup = $csprojXml.CreateElement("PropertyGroup")
-            $postBuildNode = $csprojXml.CreateElement("PostBuildEvent")
+            $postBuildPropertyGroup = if ($nsUri) { $csprojXml.CreateElement("PropertyGroup", $nsUri) } else { $csprojXml.CreateElement("PropertyGroup") }
+            $postBuildNode = if ($nsUri) { $csprojXml.CreateElement("PostBuildEvent", $nsUri) } else { $csprojXml.CreateElement("PostBuildEvent") }
             $postBuildNode.InnerText = 'copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"'
             $postBuildPropertyGroup.AppendChild($postBuildNode) | Out-Null
-            $csprojXml.Project.AppendChild($postBuildPropertyGroup) | Out-Null
+            $csprojXml.DocumentElement.AppendChild($postBuildPropertyGroup) | Out-Null
         }
 
         $csprojXml.Save($csprojFile.FullName)

@@ -306,11 +306,11 @@ Describe 'UECustomizationFunctions Module' {
                 Update-SampleCsprojReferences -SamplesFolder $temp.FullName
 
                 [xml]$updatedXml = Get-Content -Path $csprojPath
-                $refPathNode = $updatedXml.SelectSingleNode("//PropertyGroup/ReferencePath")
+                $refPathNode = $updatedXml.SelectSingleNode("/*[local-name()='Project']/*[local-name()='PropertyGroup']/*[local-name()='ReferencePath']")
                 $refPathNode | Should -Not -BeNullOrEmpty
                 $refPathNode.InnerText | Should -Be '$(UNIFIED_ENGINEERING_REFERENCE_PATH)'
                 
-                $postBuildNode = $updatedXml.SelectSingleNode("//PropertyGroup/PostBuildEvent")
+                $postBuildNode = $updatedXml.SelectSingleNode("/*[local-name()='Project']/*[local-name()='PropertyGroup']/*[local-name()='PostBuildEvent']")
                 $postBuildNode | Should -Not -BeNullOrEmpty
                 $postBuildNode.InnerText | Should -Be 'copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"'
             }
@@ -336,7 +336,7 @@ Describe 'UECustomizationFunctions Module' {
                 Update-SampleCsprojReferences -SamplesFolder $temp.FullName
 
                 [xml]$updatedXml = Get-Content -Path $csprojPath
-                $refPathNodes = $updatedXml.SelectNodes("//PropertyGroup[ReferencePath]")
+                $refPathNodes = $updatedXml.SelectNodes("/*[local-name()='Project']/*[local-name()='PropertyGroup'][*[local-name()='ReferencePath']]")
                 $refPathNodes.Count | Should -Be 1
             }
             finally {
@@ -368,8 +368,8 @@ Describe 'UECustomizationFunctions Module' {
                 [xml]$xml1 = Get-Content -Path $csprojPath1
                 [xml]$xml2 = Get-Content -Path $csprojPath2
                 
-                $xml1.SelectSingleNode("//PropertyGroup/ReferencePath") | Should -Not -BeNullOrEmpty
-                $xml2.SelectSingleNode("//PropertyGroup/ReferencePath") | Should -Not -BeNullOrEmpty
+                $xml1.SelectSingleNode("/*[local-name()='Project']/*[local-name()='PropertyGroup']/*[local-name()='ReferencePath']") | Should -Not -BeNullOrEmpty
+                $xml2.SelectSingleNode("/*[local-name()='Project']/*[local-name()='PropertyGroup']/*[local-name()='ReferencePath']") | Should -Not -BeNullOrEmpty
             }
             finally {
                 Remove-Item -Path $temp.FullName -Recurse -Force
