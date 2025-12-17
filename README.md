@@ -301,6 +301,34 @@ CustomizationRootDir/
 
 ---
 
+### 5. Build-Projects.ps1
+
+**Purpose:** Builds all `.csproj` files under a specified directory (any folder, not limited to samples or source).
+
+**Parameters:**
+- `Directory` (required): Target directory to search recursively for `.csproj` files. Accepts relative paths (from repo root) or absolute paths.
+- `Configuration` (optional): Build configuration; defaults to `Debug`.
+
+**Usage:**
+
+```powershell
+# Build all sample projects
+pwsh -NoProfile -File scripts/Build-Projects.ps1 -Directory samples
+
+# Build all source projects
+pwsh -NoProfile -File scripts/Build-Projects.ps1 -Directory source
+
+# Build a custom folder with Release configuration
+pwsh -NoProfile -File scripts/Build-Projects.ps1 -Directory C:\Path\To\Projects -Configuration Release
+```
+
+**What it does:**
+1. Resolves the provided directory (relative to repo root if not absolute).
+2. Finds all `.csproj` files recursively beneath that directory.
+3. Runs `dotnet build` for each project with the chosen configuration and summarizes any failures.
+
+---
+
 ## Environment Variables
 
 The setup script sets the following environment variables at the User level:
