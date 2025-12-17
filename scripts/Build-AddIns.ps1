@@ -7,6 +7,16 @@ param(
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+$modulePath = Join-Path -Path $PSScriptRoot -ChildPath "UECustomizationFunctions.psm1"
+Import-Module -Name $modulePath -Force -ErrorAction Stop
+
+$configPath = Join-Path -Path $repoRoot -ChildPath "environment.json"
+
+# Load environment variables from configuration if it exists
+if (Test-Path $configPath) {
+    Restore-EnvironmentVariables -ConfigPath $configPath
+}
+
 $targetDir = if ([System.IO.Path]::IsPathRooted($Directory)) { $Directory } else { Join-Path $repoRoot $Directory }
 
 if (-not (Test-Path -Path $targetDir)) {

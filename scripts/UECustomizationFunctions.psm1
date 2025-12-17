@@ -373,21 +373,38 @@ function Update-SampleCsprojReferences {
     Write-Host "Updating .csproj files in samples..." -ForegroundColor Cyan
     $csprojFiles = Get-ChildItem -Path $SamplesFolder -Filter "*.csproj" -Recurse -File
     foreach ($csprojFile in $csprojFiles) {
-        [xml]$csprojXml = Get-Content -Path $csprojFile.FullName
+        # Ensure the file is writable (samples can extract as read-only).
+        if ($csprojFile.IsReadOnly) {
+            Set-ItemProperty -Path $csprojFile.FullName -Name IsReadOnly -Value $false
+        }
+
+        $csprojXml = New-Object System.Xml.XmlDocument
+        $csprojXml.PreserveWhitespace = $false
+        $csprojXml.Load($csprojFile.FullName)
 
         $nsUri = $csprojXml.DocumentElement.NamespaceURI
         $propertyGroupPath = "/*[local-name()='Project']/*[local-name()='PropertyGroup']"
 
-        $existingRefPath = $csprojXml.SelectSingleNode("$propertyGroupPath/*[local-name()='ReferencePath']")
+        # Add ReferencePath as the first PropertyGroup
+        $existingRefPath = $csprojXml.SelectSingleNode("$propertyGroupPath/*[local-name()='ReferencePath' and contains(., 'UNIFIED_ENGINEERING_REFERENCE_PATH')]")
         if (-not $existingRefPath) {
             $newPropertyGroup = if ($nsUri) { $csprojXml.CreateElement("PropertyGroup", $nsUri) } else { $csprojXml.CreateElement("PropertyGroup") }
             $refPathNode = if ($nsUri) { $csprojXml.CreateElement("ReferencePath", $nsUri) } else { $csprojXml.CreateElement("ReferencePath") }
             $refPathNode.InnerText = '$(UNIFIED_ENGINEERING_REFERENCE_PATH)'
             $newPropertyGroup.AppendChild($refPathNode) | Out-Null
-            $csprojXml.DocumentElement.AppendChild($newPropertyGroup) | Out-Null
+            
+            # Insert as the first PropertyGroup (after Import elements)
+            $firstPropertyGroup = $csprojXml.SelectSingleNode($propertyGroupPath)
+            if ($firstPropertyGroup) {
+                $firstPropertyGroup.ParentNode.InsertBefore($newPropertyGroup, $firstPropertyGroup) | Out-Null
+            }
+            else {
+                $csprojXml.DocumentElement.AppendChild($newPropertyGroup) | Out-Null
+            }
         }
 
-        $existingPostBuild = $csprojXml.SelectSingleNode("$propertyGroupPath/*[local-name()='PostBuildEvent']")
+        # Add PostBuildEvent at the very bottom (before closing Project tag)
+        $existingPostBuild = $csprojXml.SelectSingleNode("$propertyGroupPath/*[local-name()='PostBuildEvent' and contains(., 'CAF_ADDINS_PATH')]")
         if (-not $existingPostBuild) {
             $postBuildPropertyGroup = if ($nsUri) { $csprojXml.CreateElement("PropertyGroup", $nsUri) } else { $csprojXml.CreateElement("PropertyGroup") }
             $postBuildNode = if ($nsUri) { $csprojXml.CreateElement("PostBuildEvent", $nsUri) } else { $csprojXml.CreateElement("PostBuildEvent") }
@@ -396,7 +413,19 @@ function Update-SampleCsprojReferences {
             $csprojXml.DocumentElement.AppendChild($postBuildPropertyGroup) | Out-Null
         }
 
-        $csprojXml.Save($csprojFile.FullName)
+        # Save with proper formatting
+        $xmlWriterSettings = New-Object System.Xml.XmlWriterSettings
+        $xmlWriterSettings.Indent = $true
+        $xmlWriterSettings.IndentChars = "  "
+        $xmlWriterSettings.NewLineOnAttributes = $false
+        $xmlWriterSettings.OmitXmlDeclaration = $false
+        $xmlWriterSettings.Encoding = [System.Text.Encoding]::UTF8
+        
+        $xmlWriter = [System.Xml.XmlWriter]::Create($csprojFile.FullName, $xmlWriterSettings)
+        $csprojXml.WriteTo($xmlWriter)
+        $xmlWriter.Flush()
+        $xmlWriter.Close()
+        
         Write-Verbose "Updated: $($csprojFile.Name)"
     }
 }
