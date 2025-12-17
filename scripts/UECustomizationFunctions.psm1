@@ -388,7 +388,7 @@ function Update-SampleCsprojReferences {
         if (-not $existingPostBuild) {
             $postBuildPropertyGroup = $csprojXml.CreateElement("PropertyGroup", $csprojXml.DocumentElement.NamespaceURI)
             $postBuildNode = $csprojXml.CreateElement("PostBuildEvent", $csprojXml.DocumentElement.NamespaceURI)
-            $postBuildNode.InnerText = 'copy /Y "$(TargetPath)" "..\..\addins\$(TargetFileName)"'
+            $postBuildNode.InnerText = 'copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"'
             $postBuildPropertyGroup.AppendChild($postBuildNode) | Out-Null
             $csprojXml.Project.AppendChild($postBuildPropertyGroup) | Out-Null
         }
