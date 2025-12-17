@@ -574,19 +574,19 @@ function Resolve-ExistingEnvironment {
             $foldersToCheck = @($samplesFolder, $addinsFolder)
             $existingFolders = @($foldersToCheck | Where-Object { Test-Path -Path $_ })
 
-            $sourceAddInFolders = @()
+            $sourceItems = @()
             if (Test-Path -Path $sourceFolder) {
-                $sourceAddInFolders = Get-ChildItem -Path $sourceFolder -Directory | Where-Object { $_.Name -ne 'TemplateAddIn' }
+                $sourceItems = Get-ChildItem -Path $sourceFolder | Where-Object { $_.Name -ne 'README.md' }
             }
 
-            if ($existingFolders.Count -eq 0 -and $sourceAddInFolders.Count -eq 0) {
+            if ($existingFolders.Count -eq 0 -and $sourceItems.Count -eq 0) {
                 Write-Host "No folders to clean. Environment is already clean." -ForegroundColor Green
                 return
             }
 
-            Write-Host "The following folders will be deleted:" -ForegroundColor Yellow
+            Write-Host "The following items will be deleted:" -ForegroundColor Yellow
             $existingFolders | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
-            $sourceAddInFolders | ForEach-Object { Write-Host "  - $($_.FullName)" -ForegroundColor Yellow }
+            $sourceItems | ForEach-Object { Write-Host "  - $($_.FullName)" -ForegroundColor Yellow }
 
             if (-not $Force) {
                 $response = Read-Host "Do you want to delete these folders? (y/n)"
@@ -607,13 +607,13 @@ function Resolve-ExistingEnvironment {
                 }
             }
 
-            foreach ($folder in $sourceAddInFolders) {
+            foreach ($item in $sourceItems) {
                 try {
-                    Remove-Item -Path $folder.FullName -Recurse -Force
-                    Write-Host "  Deleted: $($folder.FullName)" -ForegroundColor Green
+                    Remove-Item -Path $item.FullName -Recurse -Force
+                    Write-Host "  Deleted: $($item.FullName)" -ForegroundColor Green
                 }
                 catch {
-                    Write-Warning "Failed to delete: $($folder.FullName). Error: $($_.Exception.Message)"
+                    Write-Warning "Failed to delete: $($item.FullName). Error: $($_.Exception.Message)"
                 }
             }
 
@@ -806,7 +806,7 @@ function Resolve-ExistingEnvironment {
             Set-Content -Path $uicPath -Value $uicContent -Encoding UTF8
 
             Write-Host "Copying TemplateAddIn and renaming to '$AddinName'..." -ForegroundColor Cyan
-            $sourceTemplateDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/TemplateAddIn"
+            $sourceTemplateDir = Join-Path -Path $CustomizationRootDir -ChildPath "templates/TemplateAddIn"
             $targetAddinDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
             if (-not (Test-Path -Path $sourceTemplateDir)) {
                 $exception = [System.IO.DirectoryNotFoundException]::new("TemplateAddIn folder not found at: $sourceTemplateDir")
