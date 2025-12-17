@@ -941,14 +941,7 @@ function Resolve-ExistingEnvironment {
 
             $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
             if (-not (Test-Path -Path $addinsFolder)) {
-                $exception = [System.IO.DirectoryNotFoundException]::new("Addins folder not found at: $addinsFolder")
-                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                    $exception,
-                    'AddinsFolderMissing',
-                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
-                    $addinsFolder
-                )
-                $PSCmdlet.ThrowTerminatingError($errorRecord)
+                Write-Warning "Addins folder not found at: $addinsFolder"
             }
 
             if (-not $Force) {
@@ -959,30 +952,32 @@ function Resolve-ExistingEnvironment {
                 }
             }
 
-            $designAddInsXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignAddins.xml"
-            if (Test-Path -Path $designAddInsXmlPath) {
-                [xml]$designAddInsXml = Get-Content -Path $designAddInsXmlPath
-                Write-Host "Removing entry from DesignAddins.xml..." -ForegroundColor Cyan
-                $removed = Remove-UEAddinStringEntry -XmlDoc $designAddInsXml -Value $AddinName
-                if ($removed) { $designAddInsXml.Save($designAddInsXmlPath); Write-Host "  Removed from DesignAddins.xml" -ForegroundColor Green }
-                else { Write-Host "  Entry not found in DesignAddins.xml" -ForegroundColor Yellow }
-            } else { Write-Warning "DesignAddins.xml not found at: $designAddInsXmlPath" }
+            if (Test-Path -Path $addinsFolder) {
+                $designAddInsXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignAddins.xml"
+                if (Test-Path -Path $designAddInsXmlPath) {
+                    [xml]$designAddInsXml = Get-Content -Path $designAddInsXmlPath
+                    Write-Host "Removing entry from DesignAddins.xml..." -ForegroundColor Cyan
+                    $removed = Remove-UEAddinStringEntry -XmlDoc $designAddInsXml -Value $AddinName
+                    if ($removed) { $designAddInsXml.Save($designAddInsXmlPath); Write-Host "  Removed from DesignAddins.xml" -ForegroundColor Green }
+                    else { Write-Host "  Entry not found in DesignAddins.xml" -ForegroundColor Yellow }
+                } else { Write-Warning "DesignAddins.xml not found at: $designAddInsXmlPath" }
 
-            $designCustomizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignCustomization.xml"
-            if (Test-Path -Path $designCustomizationXmlPath) {
-                [xml]$designCustomizationXml = Get-Content -Path $designCustomizationXmlPath
-                Write-Host "Removing entry from DesignCustomization.xml..." -ForegroundColor Cyan
-                $removed = Remove-UECustomizationFileEntry -XmlDoc $designCustomizationXml -Name $AddinName
-                if ($removed) { $designCustomizationXml.Save($designCustomizationXmlPath); Write-Host "  Removed from DesignCustomization.xml" -ForegroundColor Green }
-                else { Write-Host "  Entry not found in DesignCustomization.xml" -ForegroundColor Yellow }
-            } else { Write-Warning "DesignCustomization.xml not found at: $designCustomizationXmlPath" }
+                $designCustomizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignCustomization.xml"
+                if (Test-Path -Path $designCustomizationXmlPath) {
+                    [xml]$designCustomizationXml = Get-Content -Path $designCustomizationXmlPath
+                    Write-Host "Removing entry from DesignCustomization.xml..." -ForegroundColor Cyan
+                    $removed = Remove-UECustomizationFileEntry -XmlDoc $designCustomizationXml -Name $AddinName
+                    if ($removed) { $designCustomizationXml.Save($designCustomizationXmlPath); Write-Host "  Removed from DesignCustomization.xml" -ForegroundColor Green }
+                    else { Write-Host "  Entry not found in DesignCustomization.xml" -ForegroundColor Yellow }
+                } else { Write-Warning "DesignCustomization.xml not found at: $designCustomizationXmlPath" }
 
-            $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
-            if (Test-Path -Path $uicPath) {
-                Write-Host "Deleting UIC file..." -ForegroundColor Cyan
-                try { Remove-Item -Path $uicPath -Force; Write-Host "  Deleted: $uicPath" -ForegroundColor Green }
-                catch { Write-Warning "Failed to delete UIC file: $uicPath. Error: $($_.Exception.Message)" }
-            } else { Write-Host "  UIC file not found: $uicPath" -ForegroundColor Yellow }
+                $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
+                if (Test-Path -Path $uicPath) {
+                    Write-Host "Deleting UIC file..." -ForegroundColor Cyan
+                    try { Remove-Item -Path $uicPath -Force; Write-Host "  Deleted: $uicPath" -ForegroundColor Green }
+                    catch { Write-Warning "Failed to delete UIC file: $uicPath. Error: $($_.Exception.Message)" }
+                } else { Write-Host "  UIC file not found: $uicPath" -ForegroundColor Yellow }
+            }
 
             $addinSourceDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
             if (Test-Path -Path $addinSourceDir) {
