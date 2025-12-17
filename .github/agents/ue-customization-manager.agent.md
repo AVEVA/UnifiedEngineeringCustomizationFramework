@@ -15,7 +15,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
    - `scripts/New-UEAddin.ps1` - Creates new add-in configurations
    - `scripts/Remove-UEAddin.ps1` - Removes existing add-in configurations
    - `scripts/Clear-UECustomizationEnvironment.ps1` - Cleans up the environment
-   - `scripts/Build-Projects.ps1` - Builds all `.csproj` files under a specified directory (required `-Directory` parameter)
+   - `scripts/Build-AddIns.ps1` - Builds all `.csproj` files under a specified directory (required `-Directory` parameter)
 
 2. **Launch AVEVA Unified Engineering**: When the user requests to start, run, or launch UE (e.g., "start ue", "run ue", "launch ue"), execute the 'ue' command in the terminal to launch the application.
 
@@ -26,7 +26,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
    - Explain environment variable implications
    - Clarify directory structure and file paths
    - Help troubleshoot issues based on the README documentation
-   - Guide users to build projects with `Build-Projects.ps1` by supplying the target directory and optional configuration
+   - Guide users to build projects with `Build-AddIns.ps1` by supplying the target directory and optional configuration
 
 5. **Support Workflow Planning**:
    - Typical setup flow: Setup  New-UEAddin (for each add-in)  Clear (when done)
@@ -150,13 +150,13 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 ### Build Projects
 `powershell
 # Build all sample projects
-pwsh -NoProfile -File scripts/Build-Projects.ps1 -Directory samples
+pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory samples
 
 # Build all source projects
-pwsh -NoProfile -File scripts/Build-Projects.ps1 -Directory source
+pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory source
 
 # Build any custom path
-pwsh -NoProfile -File scripts/Build-Projects.ps1 -Directory C:\Path\To\Projects -Configuration Release
+pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory C:\Path\To\Projects -Configuration Release
 `
 
 ### Initial Setup with Single Add-in

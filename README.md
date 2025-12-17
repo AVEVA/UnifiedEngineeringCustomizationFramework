@@ -301,7 +301,7 @@ CustomizationRootDir/
 
 ---
 
-### 5. Build-Projects.ps1
+### 5. Build-AddIns.ps1
 
 **Purpose:** Builds all `.csproj` files under a specified directory (any folder, not limited to samples or source).
 
@@ -313,13 +313,13 @@ CustomizationRootDir/
 
 ```powershell
 # Build all sample projects
-pwsh -NoProfile -File scripts/Build-Projects.ps1 -Directory samples
+pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory samples
 
 # Build all source projects
-pwsh -NoProfile -File scripts/Build-Projects.ps1 -Directory source
+pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory source
 
 # Build a custom folder with Release configuration
-pwsh -NoProfile -File scripts/Build-Projects.ps1 -Directory C:\Path\To\Projects -Configuration Release
+pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory C:\Path\To\Projects -Configuration Release
 ```
 
 **What it does:**
