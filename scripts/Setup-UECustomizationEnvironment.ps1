@@ -5,11 +5,6 @@
 .DESCRIPTION
     This script creates the necessary directory structure, unpacks UE MSIX files,
     and configures environment variables for AVEVA Unified Engineering add-in development.
-    If AddinName is specified, it will call the New-UEAddin script to create the add-in.
-
-.PARAMETER AddinName
-    The name of the custom add-in to create. If not provided, only the base
-    environment is set up. Must contain only letters (A-Z, a-z). Optional.
 
 .PARAMETER Force
     Skip cleanup confirmation prompt and automatically clean existing folders. Optional.
@@ -18,19 +13,15 @@
     .\Setup-UECustomizationEnvironment.ps1
 
 .EXAMPLE
-    .\Setup-UECustomizationEnvironment.ps1 -AddinName "MyProject"
+    .\Setup-UECustomizationEnvironment.ps1 -Force
 
 .EXAMPLE
-    .\Setup-UECustomizationEnvironment.ps1 -Force -AddinName "MyProject" -Verbose
+    .\Setup-UECustomizationEnvironment.ps1 -Force -Verbose
 
 #>
 
 [CmdletBinding()]
 param (
-    [Parameter(Mandatory = $false)]
-    [ValidatePattern('^[A-Za-z]+$')]
-    [string]$AddinName,
-
     [Parameter(Mandatory = $false)]
     [switch]$Force
 )
@@ -69,10 +60,6 @@ process {
 
     Install-UEFiles -UnpackPath $latestUnpackPath -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder
 
-    if (-not [string]::IsNullOrWhiteSpace($AddinName)) {
-        $newAddinScriptPath = Join-Path -Path $PSScriptRoot -ChildPath "New-UEAddin.ps1"
-        Invoke-AddinCreation -AddinName $AddinName -ScriptPath $newAddinScriptPath
-    }
     Write-Host "Finished." -ForegroundColor Green
 }
 

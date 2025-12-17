@@ -44,24 +44,21 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 - Setting up on a new machine
 
 **Key parameters**:
-- -AddinName (optional): Create initial add-in during setup; if not provided, only environment is created
+- -Force (optional): Skip confirmation and automatically clean existing folders if they exist
 - CustomizationRootDir is automatically set to the parent of the scripts folder (non-configurable)
-
-**Validation**:
-- -AddinName must contain only A-Za-z characters (no numbers, spaces, or special characters)
 
 **Important notes**:
 - Requires UE command in PATH
 - Sets environment variables: CAF_ADDINS_PATH, CAF_UIC_PATH at User level
-- Creates subdirectories: source/, addins/, binaries/, samples/
-- Copies TemplateAddIn to source/TemplateAddIn during initial unpacking
-- If -AddinName is provided, automatically calls New-UEAddin.ps1 to create the first add-in
+- Creates subdirectories: addins/, samples/
 - Variables are set for current session and future sessions (User scope)
-- If environment already exists, prompts user to clear it first
+- If environment already exists, prompts user to either re-establish or perform full setup
+- Full setup cleans samples and addins folders, but preserves the source folder with custom add-ins
+- To create add-ins after setup, use New-UEAddin.ps1 in a separate step
 
 **Example guidance**:
-- "This script creates the foundation. Run it first."
-- "If you want to create your first add-in immediately, use -AddinName YourAddinName"
+- "This script creates the foundation. Run it first to initialize your environment."
+- "After setup completes, you can create add-ins using New-UEAddin.ps1"
 
 ### New-UEAddin.ps1
 **Purpose**: Creates a new add-in configuration and source code by copying, renaming, and customizing the TemplateAddIn folder.
@@ -122,22 +119,28 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 - "Use -Force to skip the confirmation prompt if you're certain"
 
 ### Clear-UECustomizationEnvironment.ps1
-**Purpose**: Removes customization environment subdirectories and cleans up the workspace while preserving the TemplateAddIn template.
+**Purpose**: Removes customization environment folders (samples and addins) while preserving custom add-in source code.
 
 **When to use**:
-- Final cleanup before deleting the customization root directory
-- Starting fresh with a new setup
-- Removing all add-ins while keeping the template for future use
+- Cleaning up after development
+- Removing unpacked samples and configuration files
+- Starting fresh with a new environment without losing custom add-in projects
 
 **Key parameters**:
 - -Force (optional): Skip confirmation prompt
 - CustomizationRootDir is automatically set to the parent of the scripts folder (non-configurable)
 
 **Important notes**:
-- **Preserves the root directory itself** - only deletes source/[AddinName] folders, addins/, binaries/, and samples/
-- **Preserves source/TemplateAddIn/** for future add-in creation
-- Removes all generated add-in source folders from source/ (except TemplateAddIn)
+- **Deletes samples/ and addins/ folders** (unpacked binaries and configurations)
+- **Preserves the source/ folder** with all custom add-in projects
+- To remove individual add-ins, use Remove-UEAddin.ps1 instead
+- Does not affect the root directory or templates/
 - Safe to run multiple times
+- Use this when you want to clean the environment but keep your custom add-in code
+
+**Example guidance**:
+- "This cleans up the unpacked files but keeps your custom add-in source code intact"
+- "To remove specific add-ins, use Remove-UEAddin.ps1 first"
 - Prompts for confirmation unless -Force is used
 - Environment variables are NOT unset (use manual cleanup if needed)
 
@@ -159,13 +162,15 @@ pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory source
 pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory C:\Path\To\Projects -Configuration Release
 `
 
-### Initial Setup with Single Add-in
+### Initial Setup with Add-ins
 `powershell
-# 1. Run setup with add-in creation
-.\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyFirstAddin"
+# 1. Setup the environment
+.\scripts\Setup-UECustomizationEnvironment.ps1
 
-# 2. Verify the environment was created
-# 3. Add more add-ins if needed
+# 2. Create the first add-in
+.\scripts\New-UEAddin.ps1 -AddinName "MyFirstAddin"
+
+# 3. Create more add-ins as needed
 .\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin"
 
 # 4. When done, clean up
@@ -192,15 +197,18 @@ pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory C:\Path\To\Projects -C
 ### Iterative Development
 `powershell
 # 1. Initial setup
-.\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyAddin"
+.\scripts\Setup-UECustomizationEnvironment.ps1
 
-# 2. Modify, test, iterate...
+# 2. Create add-in
+.\scripts\New-UEAddin.ps1 -AddinName "MyAddin"
 
-# 3. If you need to remove and recreate
+# 3. Modify, test, iterate...
+
+# 4. If you need to remove and recreate
 .\scripts\Remove-UEAddin.ps1 -AddinName "MyAddin" -Force
 .\scripts\New-UEAddin.ps1 -AddinName "MyAddin"
 
-# 4. Final cleanup
+# 5. Final cleanup
 .\scripts\Clear-UECustomizationEnvironment.ps1 -Force
 `
 

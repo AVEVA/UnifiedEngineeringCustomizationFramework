@@ -170,13 +170,10 @@ CustomizationRootDir/
 
 ### 1. Setup-UECustomizationEnvironment.ps1
 
-**Purpose:** Creates the initial customization environment and optionally creates the first add-in.
+**Purpose:** Creates the initial customization environment and configures environment variables.
 
 **Parameters:**
-- `AddinName` (optional): Name of an add-in to create during setup. If not specified, only the base environment is created.
-
-**Validation Rules:**
-- `AddinName` (if provided): Must contain only letters A-Z or a-z. No spaces, numbers, or special characters allowed.
+- `Force` (optional): Skips cleanup confirmation and automatically cleans existing folders if they exist.
 
 **Usage:**
 
@@ -184,18 +181,17 @@ CustomizationRootDir/
 # Setup with default directory (script's parent folder)
 .\scripts\Setup-UECustomizationEnvironment.ps1
 
-# Setup and create an add-in
-.\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyCustomAddin"
+# Setup with Force flag to skip confirmations
+.\scripts\Setup-UECustomizationEnvironment.ps1 -Force
 ```
 
 **What it does:**
-1. Creates directory structure (source, addins, samples)
+1. Creates directory structure (addins, samples)
 2. Sets environment variables `CAF_ADDINS_PATH` and `CAF_UIC_PATH` at User level
 3. Runs `UE -tool:unpack` to extract the MSIX
 4. Extracts samples from samples.zip
 5. Copies configuration files (DesignAddins.xml, DesignCustomization.xml) to addins folder
-6. Optionally calls `New-UEAddin.ps1` if `AddinName` is provided
-7. If environment already exists, prompts user to either:
+6. If environment already exists, prompts user to either:
    - **Re-establish**: Restore environment variables from the existing configuration
    - **Full setup**: Clean samples and addins folders, then rebuild (source folder is preserved)
 
