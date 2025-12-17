@@ -85,6 +85,7 @@
     </PostBuildEvent>
   </PropertyGroup>
   <PropertyGroup>
-    <PostBuildEvent>copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"</PostBuildEvent>
+    <PostBuildEvent>copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"
+copy /Y "$(ProjectDir)TemplateAddIn.uic" "$(CAF_ADDINS_PATH)TemplateAddIn.uic"</PostBuildEvent>
   </PropertyGroup>
 </Project>

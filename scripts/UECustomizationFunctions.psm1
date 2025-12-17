@@ -804,12 +804,6 @@ function Resolve-ExistingEnvironment {
             Add-UECustomizationFileEntry -XmlDoc $designCustomizationXml -Name $AddinName -Path $uicPath
             $designCustomizationXml.Save($designCustomizationXmlPath)
 
-            Write-Host "Creating UIC file for '$AddinName'..." -ForegroundColor Cyan
-            $templateUicPath = Join-Path -Path $CustomizationRootDir -ChildPath "templates/Template.uic"
-            $uicContent = Get-Content -Path $templateUicPath -Raw
-            $uicContent = $uicContent -replace 'TemplateAddIn', $AddinName
-            Set-Content -Path $uicPath -Value $uicContent -Encoding UTF8
-
             Write-Host "Copying TemplateAddIn and renaming to '$AddinName'..." -ForegroundColor Cyan
             $sourceTemplateDir = Join-Path -Path $CustomizationRootDir -ChildPath "templates/TemplateAddIn"
             $targetAddinDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
