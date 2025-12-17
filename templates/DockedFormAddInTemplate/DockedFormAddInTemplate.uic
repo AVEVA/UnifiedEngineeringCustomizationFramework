@@ -3,14 +3,14 @@
   <Version>1.0</Version>
   <FormsMetaData />
   <Tools>
-    <StateButtonTool Name="TemplateAddIn.StateButton1">
+    <StateButtonTool Name="DockedFormAddInTemplate.StateButton1">
       <Command>
         <Type>Instance</Type>
-        <Key>TemplateAddIn.ShowWindow</Key>
+        <Key>DockedFormAddInTemplate.ShowWindow</Key>
         <Arguments />
       </Command>
       <Image />
-      <Caption>TemplateAddInButton</Caption>
+      <Caption>DockedFormAddInTemplateButton</Caption>
       <HelpContext />
       <DisplayStyle>Default</DisplayStyle>
     </StateButtonTool>
@@ -28,21 +28,22 @@
   <ContextualTabGroups />
   <TabToolbarTools />
   <Tabs>
-    <Tab Name="TemplateAddIn.Tab0">
-      <Caption>TemplateAddIn</Caption>
+    <Tab Name="DockedFormAddInTemplate.Tab0">
+      <Caption>DockedFormAddInTemplate</Caption>
       <ContextualTabGroup>
         <Item>None</Item>
       </ContextualTabGroup>
       <Groups>
-        <Group Name="TemplateAddIn.TemplateAddInGroup1">
+        <Group Name="DockedFormAddInTemplate.DockedFormAddInTemplateGroup1">
           <Tools>
-            <Tool Name="TemplateAddIn.StateButton1" />
+            <Tool Name="DockedFormAddInTemplate.StateButton1" />
           </Tools>
-          <Caption>TemplateAddIn</Caption>
+          <Caption>DockedFormAddInTemplate</Caption>
         </Group>
       </Groups>
     </Tab>
   </Tabs>
   <MiniToolbarTools />
-  <Namespace>TemplateAddIn</Namespace>
+  <Namespace>DockedFormAddInTemplate</Namespace>
 </UserInterfaceCustomization>
+

@@ -4,32 +4,32 @@ This directory contains template projects for creating AVEVA Unified Engineering
 
 ## Available Templates
 
-### TemplateAddIn
+### DockedFormAddInTemplate
 
-**Purpose:** Base template for creating a standard AVEVA Unified Engineering add-in with UI customization.
+**Purpose:** Base template for creating a docked form AVEVA Unified Engineering add-in with UI customization.
 
 **Description:**  
-The TemplateAddIn is a fully functional add-in template that demonstrates best practices for developing custom add-ins. It includes:
+The DockedFormAddInTemplate is a fully functional add-in template that demonstrates best practices for developing custom add-ins with docked windows. It includes:
 
-- **TemplateAddIn.cs** - Main add-in class implementing the add-in interface
-- **ShowTemplateAddInCommand.cs** - Command handler for the add-in button
-- **TemplateAddInControl.cs** - Windows Forms UserControl for the add-in UI
-- **TemplateAddInControl.resx** - UI resource file for the control
-- **TemplateAddIn.uic** - User Interface Customization file defining the ribbon and toolbar items
-- **TemplateAddIn.csproj** - C# project file with proper build configuration
-- **TemplateAddIn.sln** - Visual Studio solution file
+- **DockedFormAddInTemplate.cs** - Main add-in class implementing the add-in interface
+- **ShowDockedFormAddInTemplateCommand.cs** - Command handler for the add-in button
+- **DockedFormAddInTemplateControl.cs** - Windows Forms UserControl for the add-in UI
+- **DockedFormAddInTemplateControl.resx** - UI resource file for the control
+- **DockedFormAddInTemplate.uic** - User Interface Customization file defining the ribbon and toolbar items
+- **DockedFormAddInTemplate.csproj** - C# project file with proper build configuration
+- **DockedFormAddInTemplate.sln** - Visual Studio solution file
 
 **Use When:**  
-You want to create a standard add-in with a custom user interface, command handlers, and ribbon/toolbar integration.
+You want to create a standard add-in with a docked window, custom user interface, command handlers, and ribbon/toolbar integration.
 
 **How to Use:**  
 Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
 1. Copy this entire template folder to `source/[YourAddinName]/`
-2. Rename all files and folders containing "TemplateAddIn" to your add-in name
-3. Replace all text occurrences of "TemplateAddIn" with your add-in name throughout the project
+2. Rename all files and folders containing "DockedFormAddInTemplate" to your add-in name
+3. Replace all text occurrences of "DockedFormAddInTemplate" with your add-in name throughout the project
 
 ```powershell
-.\scripts\New-UEAddin.ps1 -AddinName "MyCustomAddin"
+.\scripts\New-UEAddin.ps1 -AddinName "MyCustomAddin" -Template "DockedFormAddInTemplate"
 ```
 
 ## Adding New Templates
