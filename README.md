@@ -140,7 +140,6 @@ The scripts automate the process of:
 │   ├── TemplateAddIn/          # Base template for creating new add-ins
 │   └── [AddinName]/            # Auto-generated add-in source (created by New-UEAddin.ps1)
 ├── addins/                     # Add-in configuration and UIC files
-├── binaries/                   # Copied binaries from MSIX unpack
 ├── samples/                    # Extracted samples from MSIX
 ├── README.md
 └── Instructions.md
@@ -160,7 +159,6 @@ CustomizationRootDir/
 │   ├── DesignAddins.xml
 │   ├── DesignCustomization.xml
 │   └── [AddinName].uic  # User Interface Customization files
-└── binaries/            # Copied binaries from MSIX unpack
 ```
 
 ## Scripts
@@ -186,14 +184,13 @@ CustomizationRootDir/
 ```
 
 **What it does:**
-1. Creates directory structure (source, addins, binaries, samples)
+1. Creates directory structure (source, addins, samples)
 2. Sets environment variables `CAF_ADDINS_PATH` and `CAF_UIC_PATH` at User level
 3. Runs `UE -tool:unpack` to extract the MSIX
-4. Locates and copies binaries from the latest unpacked version
-5. Extracts samples from samples.zip
-6. Copies configuration files (DesignAddins.xml, DesignCustomization.xml) to addins folder
-7. Optionally calls `New-UEAddin.ps1` if `AddinName` is provided
-8. Cleans up existing folders if they exist (prompts user unless overridden by calling script)
+4. Extracts samples from samples.zip
+5. Copies configuration files (DesignAddins.xml, DesignCustomization.xml) to addins folder
+6. Optionally calls `New-UEAddin.ps1` if `AddinName` is provided
+7. Cleans up existing folders if they exist (prompts user unless overridden by calling script)
 
 **Requirements:**
 - PowerShell 5.0 or higher
@@ -295,7 +292,6 @@ CustomizationRootDir/
 1. Lists folders to be deleted:
    - `samples/` (entire folder)
    - `addins/` (entire folder)
-   - `binaries/` (entire folder)
    - `source/[AddinName]/` (all add-in source folders EXCEPT `TemplateAddIn`)
 2. Prompts for confirmation (unless `-Force` is used)
 3. Removes all listed folders
