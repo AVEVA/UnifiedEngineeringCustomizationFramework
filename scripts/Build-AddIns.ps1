@@ -1,6 +1,6 @@
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$Directory,
+    [Parameter(Mandatory = $false)]
+    [string]$Directory = "source",
     [string]$Configuration = "Debug"
 )
 

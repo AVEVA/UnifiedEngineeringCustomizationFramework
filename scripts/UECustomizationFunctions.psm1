@@ -839,7 +839,7 @@ function Resolve-ExistingEnvironment {
             $xdArgs = $excludeDirs | ForEach-Object { '/XD', $_ }
             $xfArgs = $excludeFiles | ForEach-Object { '/XF', $_ }
             $robocopyArgs = @($sourceTemplateDir, $targetAddinDir, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/R:2', '/W:1') + $xdArgs + $xfArgs
-            $robocopyResult = & robocopy @robocopyArgs
+            & robocopy @robocopyArgs | Out-Null
             $rc = $LASTEXITCODE
             if ($rc -ge 8) {
                 $exception = [System.InvalidOperationException]::new("Robocopy failed with exit code $rc while copying template.")
