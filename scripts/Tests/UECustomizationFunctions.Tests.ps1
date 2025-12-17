@@ -271,6 +271,62 @@ Describe 'UECustomizationFunctions Module' {
         It 'throws if addin name contains spaces' {
             { New-UEAddin -AddinName 'Test Addin' } | Should -Throw
         }
+
+        It 'updates DesignCustomization.xml only when template contains .uic' {
+            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            try {
+                # Arrange environment structure
+                $addins = Join-Path $tempRoot.FullName 'addins'
+                $templates = Join-Path $tempRoot.FullName 'templates'
+                New-Item -Path $addins -ItemType Directory | Out-Null
+                New-Item -Path $templates -ItemType Directory | Out-Null
+
+                # Minimal DesignAddins.xml and DesignCustomization.xml
+                $designAddinsXmlPath = Join-Path $addins 'DesignAddins.xml'
+                $designCustomizationXmlPath = Join-Path $addins 'DesignCustomization.xml'
+                "<ArrayOfString></ArrayOfString>" | Set-Content -Path $designAddinsXmlPath -Encoding UTF8
+                "<Design></Design>" | Set-Content -Path $designCustomizationXmlPath -Encoding UTF8
+
+                # Template WITH .uic
+                $tmplWithUic = Join-Path $templates 'WithUicTemplate'
+                New-Item -Path $tmplWithUic -ItemType Directory | Out-Null
+                # Add dummy files
+                Set-Content -Path (Join-Path $tmplWithUic 'WithUicTemplate.cs') -Value 'class WithUicTemplate {}' -Encoding UTF8
+                Set-Content -Path (Join-Path $tmplWithUic 'WithUicTemplate.uic') -Value '<UIC/>' -Encoding UTF8
+
+                # Act: create addin from template with .uic
+                New-UEAddin -AddinName 'UiAddin' -Template 'WithUicTemplate' -CustomizationRootDirOverride $tempRoot.FullName
+
+                # Assert DesignCustomization.xml updated for UiAddin
+                [string]$custXml1 = Get-Content -Path $designCustomizationXmlPath -Raw
+                $custXml1 | Should -Match 'UiAddin'
+                $custXml1 | Should -Match 'UiAddin\.uic'
+
+                # Template WITHOUT .uic
+                $tmplNoUic = Join-Path $templates 'HeadlessAddInTemplate'
+                New-Item -Path $tmplNoUic -ItemType Directory | Out-Null
+                Set-Content -Path (Join-Path $tmplNoUic 'HeadlessAddInTemplate.cs') -Value 'class HeadlessAddInTemplate {}' -Encoding UTF8
+
+                # Capture current customization xml for comparison
+                [string]$beforeNoUic = Get-Content -Path $designCustomizationXmlPath -Raw
+
+                # Act: create addin from template without .uic
+                New-UEAddin -AddinName 'Headless' -Template 'HeadlessAddInTemplate' -CustomizationRootDirOverride $tempRoot.FullName
+
+                # Assert DesignCustomization.xml NOT updated for 'Headless'
+                [string]$afterNoUic = Get-Content -Path $designCustomizationXmlPath -Raw
+                $afterNoUic | Should -Not -Match 'Headless\.uic'
+                $afterNoUic | Should -Not -Match 'Name="Headless"'
+
+                # Also ensure DesignAddins.xml contains both names
+                [string]$addinsXml = Get-Content -Path $designAddinsXmlPath -Raw
+                $addinsXml | Should -Match '<string>UiAddin</string>'
+                $addinsXml | Should -Match '<string>Headless</string>'
+            }
+            finally {
+                Remove-Item -Path $tempRoot.FullName -Recurse -Force -ErrorAction SilentlyContinue
+            }
+        }
     }
 
     Context 'Remove-UEAddin' {

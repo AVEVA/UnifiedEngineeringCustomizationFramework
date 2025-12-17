@@ -766,6 +766,9 @@ function Resolve-ExistingEnvironment {
                 [string]$Template,
 
                 [Parameter(Mandatory = $false)]
+                [string]$CustomizationRootDirOverride,
+
+                [Parameter(Mandatory = $false)]
                 [switch]$Force
             )
 
@@ -780,7 +783,7 @@ function Resolve-ExistingEnvironment {
                 $PSCmdlet.ThrowTerminatingError($errorRecord)
             }
 
-            $CustomizationRootDir = Split-Path -Path $PSScriptRoot -Parent
+            $CustomizationRootDir = if ([string]::IsNullOrWhiteSpace($CustomizationRootDirOverride)) { Split-Path -Path $PSScriptRoot -Parent } else { $CustomizationRootDirOverride }
             Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
             $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
             if (-not (Test-Path -Path $addinsFolder)) {
@@ -810,25 +813,7 @@ function Resolve-ExistingEnvironment {
             Add-UEAddinStringEntry -XmlDoc $designAddInsXml -Value $AddinName
             $designAddInsXml.Save($designAddInsXmlPath)
 
-            $designCustomizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignCustomization.xml"
-            if (-not (Test-Path -Path $designCustomizationXmlPath)) {
-                $exception = [System.IO.FileNotFoundException]::new("DesignCustomization.xml not found at: $designCustomizationXmlPath")
-                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                    $exception,
-                    'DesignCustomizationXmlMissing',
-                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
-                    $designCustomizationXmlPath
-                )
-                $PSCmdlet.ThrowTerminatingError($errorRecord)
-            }
-            [xml]$designCustomizationXml = Get-Content -Path $designCustomizationXmlPath
-            $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
-            Write-Host "Updating DesignCustomization.xml entries for '$AddinName'..." -ForegroundColor Cyan
-            Add-UECustomizationFileEntry -XmlDoc $designCustomizationXml -Name $AddinName -Path $uicPath
-            $designCustomizationXml.Save($designCustomizationXmlPath)
-
-            Write-Host "Copying template and renaming to '$AddinName'..." -ForegroundColor Cyan
-            $CustomizationRootDir = Split-Path -Path $PSScriptRoot -Parent
+            Write-Host "Selecting template..." -ForegroundColor Cyan
             $templatesDir = Join-Path -Path $CustomizationRootDir -ChildPath "templates"
 
             # If template not specified, prompt user to select
@@ -869,7 +854,6 @@ function Resolve-ExistingEnvironment {
             }
 
             $sourceTemplateDir = Join-Path -Path $templatesDir -ChildPath $Template
-            $targetAddinDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
             if (-not (Test-Path -Path $sourceTemplateDir)) {
                 $exception = [System.IO.DirectoryNotFoundException]::new("Template folder not found at: $sourceTemplateDir")
                 $errorRecord = [System.Management.Automation.ErrorRecord]::new(
@@ -880,6 +864,34 @@ function Resolve-ExistingEnvironment {
                 )
                 $PSCmdlet.ThrowTerminatingError($errorRecord)
             }
+
+            # Check if template contains a .uic file
+            $templateUicFiles = Get-ChildItem -Path $sourceTemplateDir -Filter "*.uic" -File -ErrorAction SilentlyContinue
+            $hasUicFile = $templateUicFiles.Count -gt 0
+
+            if ($hasUicFile) {
+                Write-Host "Template contains UI customization file, updating DesignCustomization.xml..." -ForegroundColor Cyan
+                $designCustomizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignCustomization.xml"
+                if (-not (Test-Path -Path $designCustomizationXmlPath)) {
+                    $exception = [System.IO.FileNotFoundException]::new("DesignCustomization.xml not found at: $designCustomizationXmlPath")
+                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                        $exception,
+                        'DesignCustomizationXmlMissing',
+                        [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                        $designCustomizationXmlPath
+                    )
+                    $PSCmdlet.ThrowTerminatingError($errorRecord)
+                }
+                [xml]$designCustomizationXml = Get-Content -Path $designCustomizationXmlPath
+                $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
+                Add-UECustomizationFileEntry -XmlDoc $designCustomizationXml -Name $AddinName -Path $uicPath
+                $designCustomizationXml.Save($designCustomizationXmlPath)
+            } else {
+                Write-Host "Template does not contain UI customization file, skipping DesignCustomization.xml update." -ForegroundColor Gray
+            }
+
+            Write-Host "Copying template and renaming to '$AddinName'..." -ForegroundColor Cyan
+            $targetAddinDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
 
             $excludeDirs = @('bin', 'obj', '.vs', 'logs', 'log')
             $excludeFiles = @('*.user', '*.suo', '*.rsuser', '*.userprefs', '*.pdb', '*.ipdb', '*.iobj', '*.obj', '*.pch', '*.log', '*.tlog', '*.tmp', '*.cache', '*.ilk')
