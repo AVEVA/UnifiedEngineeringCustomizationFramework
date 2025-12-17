@@ -85,6 +85,6 @@
     </PostBuildEvent>
   </PropertyGroup>
   <PropertyGroup>
-    <PostBuildEvent>copy /Y "$(TargetPath)" "$(SolutionDir)\..\..\addins\$(TargetFileName)"</PostBuildEvent>
+    <PostBuildEvent>copy /Y "$(TargetPath)" "..\..\addins\$(TargetFileName)"</PostBuildEvent>
   </PropertyGroup>
 </Project>
