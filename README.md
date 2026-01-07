@@ -197,7 +197,7 @@ CustomizationRootDir/
 1. Creates directory structure (addins, samples)
 2. Runs `UE -tool:unpack` to extract the MSIX
 3. Extracts samples from samples.zip
-4. Copies configuration files (DesignAddins.xml, DesignCustomization.xml) to addins folder
+4. Copies all XML configuration files matching `*Addins.xml` or `*Customization*.xml` patterns to addins folder
 5. Creates `environment.json` containing environment variable configuration
 6. Sets environment variables at User level and applies them to the current session:
    - `CAF_ADDINS_PATH`
