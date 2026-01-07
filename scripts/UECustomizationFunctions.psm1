@@ -480,9 +480,9 @@ function Install-UEFiles {
         Extracts samples and copies configuration files.
 
     .DESCRIPTION
-        Locates required files (samples.zip, DesignAddins.xml, DesignCustomization.xml)
-        in the unpacked UE content, extracts samples to the samples folder, and copies
-        configuration files to the addins folder.
+        Locates required files (samples.zip and XML configuration files matching *Addins.xml
+        or *Customization*.xml) in the unpacked UE content, extracts samples to the samples 
+        folder, and copies all matching configuration files to the addins folder.
 
     .PARAMETER UnpackPath
         The path to the unpacked UE binaries.
@@ -510,8 +510,6 @@ function Install-UEFiles {
 
     Write-Host "Locating required files in unpacked content..." -ForegroundColor Cyan
     $samplesZip = Find-RequiredFile -RootPath $UnpackPath -FileName "samples.zip"
-    $designAddinsXml = Find-RequiredFile -RootPath $UnpackPath -FileName "DesignAddins.xml"
-    $designCustomizationXml = Find-RequiredFile -RootPath $UnpackPath -FileName "DesignCustomization.xml"
 
     Write-Host "Extracting samples to $SamplesFolder..." -ForegroundColor Cyan
     Expand-Archive -Path $samplesZip -DestinationPath $SamplesFolder -Force
@@ -520,9 +518,24 @@ function Install-UEFiles {
     Update-SampleCsprojReferences -SamplesFolder $SamplesFolder
 
     Write-Host "Copying configuration files to addins folder..." -ForegroundColor Cyan
-    Copy-Item -Path $designAddinsXml -Destination (Join-Path -Path $AddinsFolder -ChildPath "DesignAddins.xml") -Force
-    Copy-Item -Path $designCustomizationXml -Destination (Join-Path -Path $AddinsFolder -ChildPath "DesignCustomization.xml") -Force
-    Write-Verbose "Configuration files copied successfully."
+    
+    # Find all XML files matching *Addins.xml or *Customization*.xml patterns
+    $addinsFiles = Get-ChildItem -Path $UnpackPath -Recurse -Filter "*Addins.xml" -File -ErrorAction SilentlyContinue
+    $customizationFiles = Get-ChildItem -Path $UnpackPath -Recurse -Filter "*Customization.xml" -File -ErrorAction SilentlyContinue
+    
+    $allConfigFiles = @($addinsFiles) + @($customizationFiles)
+    
+    if ($allConfigFiles.Count -eq 0) {
+        Write-Warning "No configuration files matching *Addins.xml or *Customization.xml found in $UnpackPath"
+    }
+    else {
+        foreach ($configFile in $allConfigFiles) {
+            $destination = Join-Path -Path $AddinsFolder -ChildPath $configFile.Name
+            Copy-Item -Path $configFile.FullName -Destination $destination -Force
+            Write-Verbose "Copied: $($configFile.Name)"
+        }
+        Write-Host "Copied $($allConfigFiles.Count) configuration file(s) successfully." -ForegroundColor Green
+    }
 }
 
 function Invoke-AddinCreation {
