@@ -106,19 +106,19 @@ function Set-EnvironmentVariableUserAndSession {
     $currentUserValue = [Environment]::GetEnvironmentVariable($Name, "User")
     if ($currentUserValue -ne $Value) {
         [Environment]::SetEnvironmentVariable($Name, $Value, "User")
-        Write-Verbose "Set user env $Name"
+        Write-Host "Set user env $Name to $Value"
     }
     else {
-        Write-Verbose "User env $Name already set; skipping write"
+        Write-Host "User env $Name already set; skipping write"
     }
 
     $currentSessionValue = (Get-Item -Path "Env:$Name" -ErrorAction SilentlyContinue).Value
     if ($currentSessionValue -ne $Value) {
         Set-Item -Path "Env:$Name" -Value $Value
-        Write-Verbose "Set session env $Name"
+        Write-Host "Set session env $Name to $Value"
     }
     else {
-        Write-Verbose "Session env $Name already set; skipping write"
+        Write-Host "Session env $Name already set; skipping write"
     }
 }
 

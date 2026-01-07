@@ -90,6 +90,8 @@ You can interact with the agent using natural language in the GitHub Copilot cha
 @ue-customization-manager Launch unified engineering
 
 @ue-customization-manager Run ue
+
+@ue-customization-manager Open the application
 ```
 
 #### Cleanup Operations
@@ -135,16 +137,22 @@ The scripts automate the process of:
 │   ├── Setup-UECustomizationEnvironment.ps1
 │   ├── New-UEAddin.ps1
 │   ├── Remove-UEAddin.ps1
-│   └── Clear-UECustomizationEnvironment.ps1
+│   ├── Clear-UECustomizationEnvironment.ps1
+│   ├── Build-AddIns.ps1
+│   ├── Start-UE.ps1
+│   ├── UECustomizationFunctions.psm1
+│   └── Tests/
+│       └── Run-Tests.ps1
 ├── templates/                  # Template directory for creating add-ins
-│   ├── TemplateAddIn/          # Base template for creating new add-ins
-│   └── Template.uic            # Template for add-in UI configuration
+│   ├── DockedFormAddInTemplate/  # Template for creating new add-ins
+│   └── README.md
 ├── source/                     # Source directory for add-in projects
-│   └── [AddinName]/            # Auto-generated add-in source (created by New-UEAddin.ps1)
+│   ├── [AddinName]/            # Auto-generated add-in source (created by New-UEAddin.ps1)
+│   └── README.md
 ├── addins/                     # Add-in configuration and UIC files
 ├── samples/                    # Extracted samples from MSIX
 ├── README.md
-└── Instructions.md
+└── environment.json            # Generated configuration (created by Setup)
 ```
 
 ## Customization Environment Structure
@@ -187,11 +195,15 @@ CustomizationRootDir/
 
 **What it does:**
 1. Creates directory structure (addins, samples)
-2. Sets environment variables `CAF_ADDINS_PATH` and `CAF_UIC_PATH` at User level
-3. Runs `UE -tool:unpack` to extract the MSIX
-4. Extracts samples from samples.zip
-5. Copies configuration files (DesignAddins.xml, DesignCustomization.xml) to addins folder
-6. If environment already exists, prompts user to either:
+2. Runs `UE -tool:unpack` to extract the MSIX
+3. Extracts samples from samples.zip
+4. Copies configuration files (DesignAddins.xml, DesignCustomization.xml) to addins folder
+5. Creates `environment.json` containing environment variable configuration
+6. Sets environment variables at User level and applies them to the current session:
+   - `CAF_ADDINS_PATH`
+   - `CAF_UIC_PATH`
+   - `UNIFIED_ENGINEERING_REFERENCE_PATH`
+7. If environment already exists, prompts user to either:
    - **Re-establish**: Restore environment variables from the existing configuration
    - **Full setup**: Clean samples and addins folders, then rebuild (source folder is preserved)
 
@@ -204,12 +216,11 @@ CustomizationRootDir/
 
 ### 2. New-UEAddin.ps1
 
-**Purpose:** Creates a new add-in configuration and source code by copying and renaming the TemplateAddIn folder.
+**Purpose:** Creates a new add-in configuration and source code by copying and renaming the selected template folder.
 
 **Parameters:**
-**Parameters:**
 - `AddinName` (required): Name of the add-in to create. Must contain only letters A-Z or a-z.
-- `Template` (optional): Name of the template to use (e.g., "TemplateAddIn"). If not provided, the user will be prompted to select from available templates.
+- `Template` (optional): Name of the template to use (e.g., "DockedFormAddInTemplate"). If not provided, the user will be prompted to select from available templates.
 
 **Validation Rules:**
 - `AddinName` must contain only letters A-Z or a-z. No spaces, numbers, or special characters allowed.
@@ -221,7 +232,7 @@ CustomizationRootDir/
 .\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin"
 
 # Create an add-in with a specific template
-.\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin" -Template "TemplateAddIn"
+.\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin" -Template "DockedFormAddInTemplate"
 
 # Create another add-in
 .\scripts\New-UEAddin.ps1 -AddinName "MyThirdAddin"
@@ -280,15 +291,15 @@ CustomizationRootDir/
 
 ### 4. Clear-UECustomizationEnvironment.ps1
 
-**Purpose:** Cleans up the customization environment by removing the samples and addins folders. The source folder with custom add-in projects is preserved for selective removal.
+**Purpose:** Cleans up the customization environment by removing the samples and addins folders and optionally the environment configuration file. The source folder with custom add-in projects is preserved for selective removal.
 
 **Parameters:**
-- `Force` (optional): Deletes folders without prompting for confirmation.
+- `Force` (optional): Deletes folders and config without prompting for confirmation.
 
 **Usage:**
 
 ```powershell
-# Clear with confirmation
+# Clear with confirmation (prompts for each item)
 .\scripts\Clear-UECustomizationEnvironment.ps1
 
 # Clear without confirmation
@@ -296,13 +307,15 @@ CustomizationRootDir/
 ```
 
 **What it does:**
-1. Removes generated folders:
+1. Checks for existing `samples/`, `addins/`, and `environment.json`
+2. If no `-Force` flag, prompts for confirmation to delete each item (folder name and path shown)
+3. Removes selected items:
    - `samples/` (entire folder - extracted sample code)
    - `addins/` (entire folder - unpacked reference files)
-2. **Preserves the `source/` folder** - Your custom add-in projects are kept intact
-3. Prompts for confirmation (unless `-Force` is used)
-4. To remove individual add-ins from the `source/` folder, use **Remove-UEAddin.ps1**
-5. Leaves repo structure intact (templates/, scripts/, etc.) for future use
+   - `environment.json` (environment configuration)
+4. **Preserves the `source/` folder** - Your custom add-in projects are kept intact
+5. To remove individual add-ins from the `source/` folder, use **Remove-UEAddin.ps1**
+6. Leaves repo structure intact (templates/, scripts/, etc.) for future use
 
 ---
 
@@ -334,14 +347,45 @@ pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory C:\Path\To\Projects -C
 
 ---
 
+### 6. Start-UE.ps1
+
+**Purpose:** Launches AVEVA Unified Engineering with the customization environment variables restored from the environment configuration file.
+
+**Parameters:**
+None. The script automatically locates and restores the configuration from `environment.json`.
+
+**Usage:**
+
+```powershell
+# Launch UE with restored environment
+.\scripts\Start-UE.ps1
+
+# Launch UE with verbose output
+.\scripts\Start-UE.ps1 -Verbose
+```
+
+**What it does:**
+1. Reads the environment configuration from `environment.json`
+2. Restores the customization environment variables (CAF_ADDINS_PATH, CAF_UIC_PATH, UNIFIED_ENGINEERING_REFERENCE_PATH, etc.) to both user and session scopes
+3. Launches the AVEVA Unified Engineering application
+4. Displays warnings if `environment.json` is not found or environment restoration encounters issues
+
+**Requirements:**
+- `Setup-UECustomizationEnvironment.ps1` must have been run previously to create `environment.json`
+- `UE` command must be available in PATH
+- AVEVA Unified Engineering must be installed
+
+---
+
 ## Environment Variables
 
-The setup script sets the following environment variables at the User level:
+The setup script creates and sets the following environment variables at the User level and applies them to the current session:
 
-- **CAF_ADDINS_PATH**: Points to the addins folder (e.g., `C:\Git\UECustomisation\addins\`)
-- **CAF_UIC_PATH**: Points to the addins folder (e.g., `C:\Git\UECustomisation\addins\`)
+- **CAF_ADDINS_PATH**: Points to the addins folder (e.g., `C:\Git\UnifiedEngineeringCustomizationFramework\addins\`)
+- **CAF_UIC_PATH**: Points to the addins folder (e.g., `C:\Git\UnifiedEngineeringCustomizationFramework\addins\`)
+- **UNIFIED_ENGINEERING_REFERENCE_PATH**: Points to the unpacked UE binaries (e.g., `C:\Users\Public\Documents\AVEVA\Unpack\AVEVA.UnifiedEngineering\4000.2507.304.3703`)
 
-These variables are set for both the current process and persist for future sessions.
+These variables are persisted in the Windows Registry (User level) and restored automatically when `Start-UE.ps1` is run.
 
 ## Validation & Error Handling
 
@@ -371,16 +415,20 @@ The `New-UEAddin.ps1` script uses **robocopy** to avoid locked files when copyin
 
 ```powershell
 # 1. Navigate to the repository directory
-cd C:\Git\UECustomisation
+cd C:\Git\UnifiedEngineeringCustomizationFramework
 
-# 2. Run setup to create the environment and initial add-in
-.\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyFirstAddin"
+# 2. Run setup to create the environment
+.\scripts\Setup-UECustomizationEnvironment.ps1
+
+# 3. Create your first add-in
+.\scripts\New-UEAddin.ps1 -AddinName "MyFirstAddin"
 ```
 
 After setup completes:
 - `source\MyFirstAddin\` contains your first add-in's source code
 - `addins\MyFirstAddin.uic` contains the UI configuration
-- Environment variables are set globally
+- `environment.json` contains your environment configuration
+- Environment variables are set globally and will be restored when you run `Start-UE.ps1`
 
 ### Add Additional Add-ins
 
@@ -390,16 +438,26 @@ After setup completes:
 .\scripts\New-UEAddin.ps1 -AddinName "MyThirdAddin"
 
 # Each creates:
-# - source\[AddinName]\ (complete copy of TemplateAddIn with substitutions)
+# - source\[AddinName]\ (complete copy of the selected template with substitutions)
 # - addins\[AddinName].uic (UI configuration file)
+```
+
+### Build and Test Your Add-in
+
+```powershell
+# Build your add-in
+.\scripts\Build-AddIns.ps1 -Directory source\MyFirstAddin
+
+# Launch UE with your add-in
+.\scripts\Start-UE.ps1
 ```
 
 ### Customizing Your Add-in
 
 Once created, edit your add-in source code:
 - Navigate to `source\[AddinName]\`
-- All references to "TemplateAddIn" have been replaced with your add-in name
-- All file/folder names containing "TemplateAddIn" have been renamed
+- All references to the template name have been replaced with your add-in name
+- All file/folder names containing the template name have been renamed
 - Modify the C# code, projects, and configuration as needed
 
 ### Remove an Add-in
@@ -419,7 +477,7 @@ Once created, edit your add-in source code:
 .\scripts\Clear-UECustomizationEnvironment.ps1 -Force
 
 # Run setup again for a fresh environment
-.\scripts\Setup-UECustomizationEnvironment.ps1 -AddinName "MyAddin"
+.\scripts\Setup-UECustomizationEnvironment.ps1
 ```
 
 ## Troubleshooting
