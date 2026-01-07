@@ -72,6 +72,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 **Key parameters**:
 - -AddinName (mandatory): Name of the add-in to create
 - -Template (optional): Name of the template to use. If not specified, user will be prompted to select from available templates
+- -Module (optional): UE module to target. Valid values: Model, Engineering, EngineeringConfiguration, Isodraft, Draw, Paragon, Spooler, Monitor. If omitted, the user will be prompted with a numbered list.
 - CustomizationRootDir is automatically set to the parent of the scripts folder (non-configurable)
 
 **Validation**:
@@ -80,8 +81,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 **Important notes**:
 - Requires existing customization environment (will fail if Setup hasn't been run)
 - If no template is specified, displays available templates from templates/ folder and prompts user to select
-- Creates XML entries in DesignAddins.xml and DesignCustomization.xml
-- Creates corresponding .uic file with StateButtonTool, Tab, and Groups
+- Creates XML entries in the module-specific Addins and Customization files (e.g., Engineering → TagsAddins.xml and TagsCustomization.xml) when the selected template contains a `.uic` file
 - **Copies templates/[TemplateName]/ to source/[AddinName]/** using robocopy
 - Excludes build artifacts (.vs, bin, obj, logs, log directories)
 - Excludes compiler/cache files (*.user, *.suo, *.pdb, etc.)
@@ -111,10 +111,10 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 - -AddinName must contain only A-Za-z characters (no numbers, spaces, or special characters)
 
 **Important notes**:
-- Removes XML entries from DesignAddins.xml and DesignCustomization.xml
-- Deletes the corresponding .uic file
-- **Deletes the entire source/[AddinName]/ folder and all its contents**
-- Prompts for confirmation unless -Force is used
+- Scans and removes XML entries across all module-specific `*Addins.xml` and `*Customization.xml` files under the `addins/` folder
+- Deletes the corresponding `.uic` file and the add-in DLL (`addins/[AddinName].dll`) if present
+- **Deletes the entire `source/[AddinName]/` folder and all its contents**
+- Prompts for confirmation unless `-Force` is used
 - Handles gracefully if add-in doesn't exist
 - Does not affect environment structure or other add-ins
 
@@ -165,9 +165,9 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 - CustomizationRootDir is automatically set to the parent of the scripts folder (non-configurable)
 
 **Important notes**:
-- Restores environment variables from environment.json using Restore-EnvironmentVariables function
-- Requires that Setup-UECustomizationEnvironment.ps1 has been run previously
-- If environment.json is not found, warns the user but attempts to launch UE anyway
+- Restores environment variables from `environment.json` using `Restore-EnvironmentVariables`
+- Requires that `Setup-UECustomizationEnvironment.ps1` has been run previously
+- If `environment.json` is not found, warns the user but attempts to launch UE anyway
 - Environment variables (CAF_ADDINS_PATH, CAF_UIC_PATH, UNIFIED_ENGINEERING_REFERENCE_PATH) are restored to current session before launch
 - Safe to run multiple times
 
@@ -271,9 +271,10 @@ CustomizationRootDir/
    [AddinName]/             # Auto-generated copies with substitutions
  samples/                    # Unpacked AVEVA samples
  addins/                    # Add-in UIC configuration files
-   DesignAddins.xml
-   DesignCustomization.xml
+    DesignAddins.xml, TagsAddins.xml, ConfigurationAddins.xml, ...
+    DesignCustomization.xml, TagsCustomization.xml, ConfigurationCustomization.xml, ...
    [AddinName].uic
+    [AddinName].dll
  binaries/                  # Supporting binaries from MSIX unpack
 `
 

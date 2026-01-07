@@ -295,7 +295,7 @@ Describe 'UECustomizationFunctions Module' {
                 Set-Content -Path (Join-Path $tmplWithUic 'WithUicTemplate.uic') -Value '<UIC/>' -Encoding UTF8
 
                 # Act: create addin from template with .uic
-                New-UEAddin -AddinName 'UiAddin' -Template 'WithUicTemplate' -CustomizationRootDirOverride $tempRoot.FullName
+                New-UEAddin -AddinName 'UiAddin' -Template 'WithUicTemplate' -CustomizationRootDirOverride $tempRoot.FullName -Module 'Model'
 
                 # Assert DesignCustomization.xml updated for UiAddin
                 [string]$custXml1 = Get-Content -Path $designCustomizationXmlPath -Raw
@@ -311,7 +311,7 @@ Describe 'UECustomizationFunctions Module' {
                 [string]$beforeNoUic = Get-Content -Path $designCustomizationXmlPath -Raw
 
                 # Act: create addin from template without .uic
-                New-UEAddin -AddinName 'Headless' -Template 'HeadlessAddInTemplate' -CustomizationRootDirOverride $tempRoot.FullName
+                New-UEAddin -AddinName 'Headless' -Template 'HeadlessAddInTemplate' -CustomizationRootDirOverride $tempRoot.FullName -Module 'Model'
 
                 # Assert DesignCustomization.xml NOT updated for 'Headless'
                 [string]$afterNoUic = Get-Content -Path $designCustomizationXmlPath -Raw

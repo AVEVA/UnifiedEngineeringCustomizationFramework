@@ -13,12 +13,19 @@
 .PARAMETER Template
     The name of the template to use (e.g., "TemplateAddIn"). If not provided, the user
     will be prompted to select from available templates.
+.PARAMETER Module
+    The module to create the add-in for. Valid values are: Model, Engineering, EngineeringConfiguration,
+    Isodraft, Draw, Paragon, Spooler, or Monitor. If not provided, the user will be prompted.
+
 
 .EXAMPLE
     .\New-UEAddin.ps1 -AddinName "MyAddin"
 
 .EXAMPLE
     .\New-UEAddin.ps1 -AddinName "MyAddin" -Template "TemplateAddIn"
+.EXAMPLE
+    .\New-UEAddin.ps1 -AddinName "MyAddin" -Template "TemplateAddIn" -Module "Engineering"
+
 
 #>
 
@@ -28,7 +35,10 @@ param (
     [string]$AddinName,
 
     [Parameter(Mandatory = $false)]
-    [string]$Template
+    [string]$Template,
+
+    [Parameter(Mandatory = $false)]
+    [string]$Module
 )
 
 begin {
@@ -38,6 +48,9 @@ begin {
 }
 
 process {
-    New-UEAddin -AddinName $AddinName -Template $Template
+    $invokeParams = @{ AddinName = $AddinName }
+    if ($PSBoundParameters.ContainsKey('Template')) { $invokeParams.Template = $Template }
+    if ($PSBoundParameters.ContainsKey('Module'))   { $invokeParams.Module   = $Module }
+    New-UEAddin @invokeParams
 }
 

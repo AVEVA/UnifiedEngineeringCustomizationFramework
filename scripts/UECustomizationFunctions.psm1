@@ -834,6 +834,10 @@ function Resolve-ExistingEnvironment {
             .PARAMETER Template
                 The name of the template to use. If not provided, the user will be 
                 prompted to select from available templates.
+            .PARAMETER Module
+                The module to create the add-in for. Valid values are: Model, Engineering, EngineeringConfiguration,
+                Isodraft, Draw, Paragon, Spooler, or Monitor. If not provided, the user will be prompted.
+
 
             .PARAMETER Force
                 If set, skips confirmations where applicable.
@@ -845,6 +849,10 @@ function Resolve-ExistingEnvironment {
 
                 [Parameter(Mandatory = $false)]
                 [string]$Template,
+                [Parameter(Mandatory = $false)]
+                [ValidateSet('Model', 'Engineering', 'EngineeringConfiguration', 'Isodraft', 'Draw', 'Paragon', 'Spooler', 'Monitor')]
+                [string]$Module,
+
 
                 [Parameter(Mandatory = $false)]
                 [string]$CustomizationRootDirOverride,
@@ -864,6 +872,61 @@ function Resolve-ExistingEnvironment {
                 $PSCmdlet.ThrowTerminatingError($errorRecord)
             }
 
+            # Prompt for module if not specified
+            if ([string]::IsNullOrWhiteSpace($Module)) {
+                Write-Host "Available modules:" -ForegroundColor Cyan
+                Write-Host "1. Model"
+                Write-Host "2. Engineering"
+                Write-Host "3. EngineeringConfiguration"
+                Write-Host "4. Isodraft"
+                Write-Host "5. Draw"
+                Write-Host "6. Paragon"
+                Write-Host "7. Spooler"
+                Write-Host "8. Monitor"
+
+                $selection = Read-Host "Select a module (enter number)"
+
+                $moduleMap = @{
+                    '1' = 'Model'
+                    '2' = 'Engineering'
+                    '3' = 'EngineeringConfiguration'
+                    '4' = 'Isodraft'
+                    '5' = 'Draw'
+                    '6' = 'Paragon'
+                    '7' = 'Spooler'
+                    '8' = 'Monitor'
+                }
+
+                if (-not $moduleMap.ContainsKey($selection)) {
+                    $exception = [System.ArgumentException]::new("Invalid selection. Please select a number between 1 and 8.")
+                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                        $exception,
+                        'InvalidModuleSelection',
+                        [System.Management.Automation.ErrorCategory]::InvalidArgument,
+                        $selection
+                    )
+                    $PSCmdlet.ThrowTerminatingError($errorRecord)
+                }
+
+                $Module = $moduleMap[$selection]
+                Write-Host "Selected module: $Module" -ForegroundColor Green
+            }
+
+            # Map module names to file names
+            $moduleFileMap = @{
+                'Model' = 'Design'
+                'Engineering' = 'Tags'
+                'EngineeringConfiguration' = 'Configuration'
+                'Isodraft' = 'Isodraft'
+                'Draw' = 'Draw'
+                'Paragon' = 'Paragon'
+                'Spooler' = 'Spooler'
+                'Monitor' = 'Monitor'
+            }
+
+            $filePrefix = $moduleFileMap[$Module]
+            Write-Host "Using module: $Module (files: $filePrefix)" -ForegroundColor Cyan
+
             $CustomizationRootDir = if ([string]::IsNullOrWhiteSpace($CustomizationRootDirOverride)) { Split-Path -Path $PSScriptRoot -Parent } else { $CustomizationRootDirOverride }
             Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
             $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
@@ -878,21 +941,21 @@ function Resolve-ExistingEnvironment {
                 $PSCmdlet.ThrowTerminatingError($errorRecord)
             }
 
-            $designAddInsXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignAddins.xml"
-            if (-not (Test-Path -Path $designAddInsXmlPath)) {
-                $exception = [System.IO.FileNotFoundException]::new("DesignAddins.xml not found at: $designAddInsXmlPath")
+            $addInsXmlPath = Join-Path -Path $addinsFolder -ChildPath "${filePrefix}Addins.xml"
+            if (-not (Test-Path -Path $addInsXmlPath)) {
+                $exception = [System.IO.FileNotFoundException]::new("${filePrefix}Addins.xml not found at: $addInsXmlPath")
                 $errorRecord = [System.Management.Automation.ErrorRecord]::new(
                     $exception,
-                    'DesignAddinsXmlMissing',
+                    'AddinsXmlMissing',
                     [System.Management.Automation.ErrorCategory]::ObjectNotFound,
-                    $designAddInsXmlPath
+                    $addInsXmlPath
                 )
                 $PSCmdlet.ThrowTerminatingError($errorRecord)
             }
-            [xml]$designAddInsXml = Get-Content -Path $designAddInsXmlPath
-            Write-Host "Updating DesignAddins.xml entries for '$AddinName'..." -ForegroundColor Cyan
-            Add-UEAddinStringEntry -XmlDoc $designAddInsXml -Value $AddinName
-            $designAddInsXml.Save($designAddInsXmlPath)
+            [xml]$addInsXml = Get-Content -Path $addInsXmlPath
+            Write-Host "Updating ${filePrefix}Addins.xml entries for '$AddinName'..." -ForegroundColor Cyan
+            Add-UEAddinStringEntry -XmlDoc $addInsXml -Value $AddinName
+            $addInsXml.Save($addInsXmlPath)
 
             Write-Host "Selecting template..." -ForegroundColor Cyan
             $templatesDir = Join-Path -Path $CustomizationRootDir -ChildPath "templates"
@@ -900,7 +963,6 @@ function Resolve-ExistingEnvironment {
             # If template not specified, prompt user to select
             if ([string]::IsNullOrWhiteSpace($Template)) {
                 $availableTemplates = @(Get-ChildItem -Path $templatesDir -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
-                
                 if ($availableTemplates.Count -eq 0) {
                     $exception = [System.IO.DirectoryNotFoundException]::new("No templates found in: $templatesDir")
                     $errorRecord = [System.Management.Automation.ErrorRecord]::new(
@@ -913,12 +975,8 @@ function Resolve-ExistingEnvironment {
                 }
 
                 Write-Host "Available templates:" -ForegroundColor Cyan
-                for ($i = 0; $i -lt $availableTemplates.Count; $i++) {
-                    Write-Host "$($i + 1). $($availableTemplates[$i])"
-                }
-
+                for ($i = 0; $i -lt $availableTemplates.Count; $i++) { Write-Host "$($i + 1). $($availableTemplates[$i])" }
                 $selection = Read-Host "Select a template (enter number)"
-                
                 if (-not [int]::TryParse($selection, [ref]$null) -or $selection -lt 1 -or $selection -gt $availableTemplates.Count) {
                     $exception = [System.ArgumentException]::new("Invalid selection. Please select a number between 1 and $($availableTemplates.Count).")
                     $errorRecord = [System.Management.Automation.ErrorRecord]::new(
@@ -929,7 +987,6 @@ function Resolve-ExistingEnvironment {
                     )
                     $PSCmdlet.ThrowTerminatingError($errorRecord)
                 }
-
                 $Template = $availableTemplates[$selection - 1]
                 Write-Host "Selected template: $Template" -ForegroundColor Green
             }
@@ -951,24 +1008,24 @@ function Resolve-ExistingEnvironment {
             $hasUicFile = $templateUicFiles.Count -gt 0
 
             if ($hasUicFile) {
-                Write-Host "Template contains UI customization file, updating DesignCustomization.xml..." -ForegroundColor Cyan
-                $designCustomizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignCustomization.xml"
-                if (-not (Test-Path -Path $designCustomizationXmlPath)) {
-                    $exception = [System.IO.FileNotFoundException]::new("DesignCustomization.xml not found at: $designCustomizationXmlPath")
+                Write-Host "Template contains UI customization file, updating ${filePrefix}Customization.xml..." -ForegroundColor Cyan
+                $customizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "${filePrefix}Customization.xml"
+                if (-not (Test-Path -Path $customizationXmlPath)) {
+                    $exception = [System.IO.FileNotFoundException]::new("${filePrefix}Customization.xml not found at: $customizationXmlPath")
                     $errorRecord = [System.Management.Automation.ErrorRecord]::new(
                         $exception,
-                        'DesignCustomizationXmlMissing',
+                        'CustomizationXmlMissing',
                         [System.Management.Automation.ErrorCategory]::ObjectNotFound,
-                        $designCustomizationXmlPath
+                        $customizationXmlPath
                     )
                     $PSCmdlet.ThrowTerminatingError($errorRecord)
                 }
-                [xml]$designCustomizationXml = Get-Content -Path $designCustomizationXmlPath
+                [xml]$customizationXml = Get-Content -Path $customizationXmlPath
                 $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
-                Add-UECustomizationFileEntry -XmlDoc $designCustomizationXml -Name $AddinName -Path $uicPath
-                $designCustomizationXml.Save($designCustomizationXmlPath)
+                Add-UECustomizationFileEntry -XmlDoc $customizationXml -Name $AddinName -Path $uicPath
+                $customizationXml.Save($customizationXmlPath)
             } else {
-                Write-Host "Template does not contain UI customization file, skipping DesignCustomization.xml update." -ForegroundColor Gray
+                Write-Host "Template does not contain UI customization file, skipping ${filePrefix}Customization.xml update." -ForegroundColor Gray
             }
 
             Write-Host "Copying template and renaming to '$AddinName'..." -ForegroundColor Cyan
@@ -1093,30 +1150,59 @@ function Resolve-ExistingEnvironment {
             }
 
             if (Test-Path -Path $addinsFolder) {
-                $designAddInsXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignAddins.xml"
-                if (Test-Path -Path $designAddInsXmlPath) {
-                    [xml]$designAddInsXml = Get-Content -Path $designAddInsXmlPath
-                    Write-Host "Removing entry from DesignAddins.xml..." -ForegroundColor Cyan
-                    $removed = Remove-UEAddinStringEntry -XmlDoc $designAddInsXml -Value $AddinName
-                    if ($removed) { $designAddInsXml.Save($designAddInsXmlPath); Write-Host "  Removed from DesignAddins.xml" -ForegroundColor Green }
-                    else { Write-Host "  Entry not found in DesignAddins.xml" -ForegroundColor Yellow }
-                } else { Write-Warning "DesignAddins.xml not found at: $designAddInsXmlPath" }
+                # Remove from all *Addins.xml files
+                $addinsXmlFiles = Get-ChildItem -Path $addinsFolder -Filter "*Addins.xml" -File -ErrorAction SilentlyContinue
+                if (-not $addinsXmlFiles -or $addinsXmlFiles.Count -eq 0) {
+                    Write-Warning "No *Addins.xml files found in: $addinsFolder"
+                } else {
+                    foreach ($file in $addinsXmlFiles) {
+                        try {
+                            [xml]$xml = Get-Content -Path $file.FullName
+                            Write-Host "Removing entry from $($file.Name)..." -ForegroundColor Cyan
+                            $removed = Remove-UEAddinStringEntry -XmlDoc $xml -Value $AddinName
+                            if ($removed) { $xml.Save($file.FullName); Write-Host "  Removed from $($file.Name)" -ForegroundColor Green }
+                            else { Write-Host "  Entry not found in $($file.Name)" -ForegroundColor Yellow }
+                        }
+                        catch {
+                            Write-Warning "Failed processing $($file.Name): $($_.Exception.Message)"
+                        }
+                    }
+                }
 
-                $designCustomizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "DesignCustomization.xml"
-                if (Test-Path -Path $designCustomizationXmlPath) {
-                    [xml]$designCustomizationXml = Get-Content -Path $designCustomizationXmlPath
-                    Write-Host "Removing entry from DesignCustomization.xml..." -ForegroundColor Cyan
-                    $removed = Remove-UECustomizationFileEntry -XmlDoc $designCustomizationXml -Name $AddinName
-                    if ($removed) { $designCustomizationXml.Save($designCustomizationXmlPath); Write-Host "  Removed from DesignCustomization.xml" -ForegroundColor Green }
-                    else { Write-Host "  Entry not found in DesignCustomization.xml" -ForegroundColor Yellow }
-                } else { Write-Warning "DesignCustomization.xml not found at: $designCustomizationXmlPath" }
+                # Remove from all *Customization.xml files
+                $customizationXmlFiles = Get-ChildItem -Path $addinsFolder -Filter "*Customization.xml" -File -ErrorAction SilentlyContinue
+                if (-not $customizationXmlFiles -or $customizationXmlFiles.Count -eq 0) {
+                    Write-Warning "No *Customization.xml files found in: $addinsFolder"
+                } else {
+                    foreach ($file in $customizationXmlFiles) {
+                        try {
+                            [xml]$xml = Get-Content -Path $file.FullName
+                            Write-Host "Removing entry from $($file.Name)..." -ForegroundColor Cyan
+                            $removed = Remove-UECustomizationFileEntry -XmlDoc $xml -Name $AddinName
+                            if ($removed) { $xml.Save($file.FullName); Write-Host "  Removed from $($file.Name)" -ForegroundColor Green }
+                            else { Write-Host "  Entry not found in $($file.Name)" -ForegroundColor Yellow }
+                        }
+                        catch {
+                            Write-Warning "Failed processing $($file.Name): $($_.Exception.Message)"
+                        }
+                    }
+                }
 
+                # Remove UIC file
                 $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
                 if (Test-Path -Path $uicPath) {
                     Write-Host "Deleting UIC file..." -ForegroundColor Cyan
                     try { Remove-Item -Path $uicPath -Force; Write-Host "  Deleted: $uicPath" -ForegroundColor Green }
                     catch { Write-Warning "Failed to delete UIC file: $uicPath. Error: $($_.Exception.Message)" }
                 } else { Write-Host "  UIC file not found: $uicPath" -ForegroundColor Yellow }
+
+                # Remove DLL from addins folder
+                $dllPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.dll"
+                if (Test-Path -Path $dllPath) {
+                    Write-Host "Deleting DLL file..." -ForegroundColor Cyan
+                    try { Remove-Item -Path $dllPath -Force; Write-Host "  Deleted: $dllPath" -ForegroundColor Green }
+                    catch { Write-Warning "Failed to delete DLL file: $dllPath. Error: $($_.Exception.Message)" }
+                } else { Write-Host "  DLL file not found: $dllPath" -ForegroundColor Yellow }
             }
 
             $addinSourceDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"

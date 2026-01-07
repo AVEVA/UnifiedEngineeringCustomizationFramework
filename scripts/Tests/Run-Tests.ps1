@@ -6,8 +6,6 @@
     Prepares the environment (installs NuGet, trusts PSGallery, installs Pester)
     and then executes all Pester tests under the Tests directory.
 
-.PARAMETER CI
-    If specified, runs in CI mode (exit code 0 = all pass, 1 = failure).
 
 .PARAMETER Quick
     Skip installing NuGet/PSGallery trust/Pester; fail fast if Pester is missing.
@@ -16,15 +14,12 @@
     .\scripts\Run-Tests.ps1
 
 .EXAMPLE
-    .\scripts\Run-Tests.ps1 -CI
+    .\scripts\Run-Tests.ps1 -Quick
 
 #>
 
 [CmdletBinding()]
 param (
-    [Parameter(Mandatory = $false)]
-    [switch]$CI,
-
     [Parameter(Mandatory = $false)]
     [switch]$Quick
 )
@@ -67,15 +62,7 @@ catch {
 Write-Host "Running tests..." -ForegroundColor Cyan
 
 $testsPath = $PSScriptRoot
-$pesterArgs = @{
-    Path = $testsPath
-}
-
-if ($CI) {
-    $pesterArgs['CI'] = $true
-}
-
-$pesterResult = Invoke-Pester @pesterArgs -PassThru
+$pesterResult = Invoke-Pester -Path $testsPath -PassThru
 
 if ($pesterResult.FailedCount -gt 0) {
     exit 1
