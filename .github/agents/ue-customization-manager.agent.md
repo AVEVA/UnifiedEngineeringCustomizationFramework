@@ -16,8 +16,9 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
    - `scripts/Remove-UEAddin.ps1` - Removes existing add-in configurations
    - `scripts/Clear-UECustomizationEnvironment.ps1` - Cleans up the environment
    - `scripts/Build-AddIns.ps1` - Builds all `.csproj` files under a specified directory (required `-Directory` parameter)
+   - `scripts/Start-UE.ps1` - Launches AVEVA Unified Engineering with restored environment variables
 
-2. **Launch AVEVA Unified Engineering**: When the user requests to start, run, or launch UE (e.g., "start ue", "run ue", "launch ue"), execute the 'ue' command in the terminal to launch the application.
+2. **Launch AVEVA Unified Engineering**: When the user requests to start, run, or launch UE (e.g., "start ue", "run ue", "launch ue"), use the `Start-UE.ps1` script which restores environment variables and launches the application.
 
 3. **Guide Script Selection**: Based on user intent, recommend the correct script and appropriate parameters. Explain why a specific approach is recommended.
 
@@ -29,9 +30,9 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
    - Guide users to build projects with `Build-AddIns.ps1` by supplying the target directory and optional configuration
 
 5. **Support Workflow Planning**:
-   - Typical setup flow: Setup  New-UEAddin (for each add-in)  Clear (when done)
-   - Modification flow: New-UEAddin (to add) or Remove-UEAddin (to remove)
-   - Environment flow: Setup (first time)  Remove-UEAddin/New-UEAddin (iterations)  Clear (final)
+   - Typical setup flow: Setup → New-UEAddin (for each add-in) → Build-AddIns → Start-UE (test) → Clear (when done)
+   - Modification flow: New-UEAddin (to add) or Remove-UEAddin (to remove) → Build-AddIns → Start-UE (test)
+   - Environment flow: Setup (first time) → Remove-UEAddin/New-UEAddin (iterations) → Build-AddIns → Start-UE → Clear (final)
 
 ## Key Script Understanding
 
@@ -151,6 +152,29 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 - "This removes the source, addins, and binaries folders but keeps your root directory intact"
 - "Safe to run after you're done with an environment setup"
 
+### Start-UE.ps1
+**Purpose**: Launches AVEVA Unified Engineering with properly restored environment variables.
+
+**When to use**:
+- Starting UE for testing or development
+- Ensuring environment variables are correctly set before launching
+- After building add-ins and ready to test
+
+**Key parameters**:
+- None required
+- CustomizationRootDir is automatically set to the parent of the scripts folder (non-configurable)
+
+**Important notes**:
+- Restores environment variables from environment.json using Restore-EnvironmentVariables function
+- Requires that Setup-UECustomizationEnvironment.ps1 has been run previously
+- If environment.json is not found, warns the user but attempts to launch UE anyway
+- Environment variables (CAF_ADDINS_PATH, CAF_UIC_PATH, UNIFIED_ENGINEERING_REFERENCE_PATH) are restored to current session before launch
+- Safe to run multiple times
+
+**Example guidance**:
+- "Use this script instead of running 'ue' directly to ensure your environment is properly configured"
+- "After building your add-ins, run Start-UE.ps1 to test them in AVEVA Unified Engineering"
+
 ## Typical Workflows
 
 ### Build Projects
@@ -176,7 +200,13 @@ pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory C:\Path\To\Projects -C
 # 3. Create more add-ins as needed
 .\scripts\New-UEAddin.ps1 -AddinName "MySecondAddin"
 
-# 4. When done, clean up
+# 4. Build your add-ins
+.\scripts\Build-AddIns.ps1 -Directory source
+
+# 5. Launch UE to test
+.\scripts\Start-UE.ps1
+
+# 6. When done, clean up
 .\scripts\Clear-UECustomizationEnvironment.ps1
 `
 
@@ -190,10 +220,14 @@ pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory C:\Path\To\Projects -C
 .\scripts\New-UEAddin.ps1 -AddinName "Addin2"
 .\scripts\New-UEAddin.ps1 -AddinName "Addin3"
 
-# 3. Remove one that's no longer needed
+# 3. Build and test
+.\scripts\Build-AddIns.ps1 -Directory source
+.\scripts\Start-UE.ps1
+
+# 4. Remove one that's no longer needed
 .\scripts\Remove-UEAddin.ps1 -AddinName "Addin2"
 
-# 4. Clean up when done
+# 5. Clean up when done
 .\scripts\Clear-UECustomizationEnvironment.ps1
 `
 
@@ -205,7 +239,10 @@ pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory C:\Path\To\Projects -C
 # 2. Create add-in
 .\scripts\New-UEAddin.ps1 -AddinName "MyAddin"
 
-# 3. Modify, test, iterate...
+# 3. Build and test cycle
+.\scripts\Build-AddIns.ps1 -Directory source
+.\scripts\Start-UE.ps1
+# Modify code, rebuild, relaunch as needed...
 
 # 4. If you need to remove and recreate
 .\scripts\Remove-UEAddin.ps1 -AddinName "MyAddin" -Force

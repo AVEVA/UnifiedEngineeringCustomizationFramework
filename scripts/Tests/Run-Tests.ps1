@@ -9,6 +9,9 @@
 .PARAMETER CI
     If specified, runs in CI mode (exit code 0 = all pass, 1 = failure).
 
+.PARAMETER Quick
+    Skip installing NuGet/PSGallery trust/Pester; fail fast if Pester is missing.
+
 .EXAMPLE
     .\scripts\Run-Tests.ps1
 
@@ -20,35 +23,46 @@
 [CmdletBinding()]
 param (
     [Parameter(Mandatory = $false)]
-    [switch]$CI
+    [switch]$CI,
+
+    [Parameter(Mandatory = $false)]
+    [switch]$Quick
 )
 
 $ErrorActionPreference = "Stop"
 
-Write-Host "Preparing test environment..." -ForegroundColor Cyan
+if (-not $Quick) {
+    Write-Host "Preparing test environment..." -ForegroundColor Cyan
 
-# Install NuGet provider if not present
-if (-not (Get-PackageProvider -Name NuGet -ListAvailable -ErrorAction SilentlyContinue)) {
-    Write-Host "Installing NuGet provider..." -ForegroundColor Yellow
-    Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+    # Install NuGet provider if not present
+    if (-not (Get-PackageProvider -Name NuGet -ListAvailable -ErrorAction SilentlyContinue)) {
+        Write-Host "Installing NuGet provider..." -ForegroundColor Yellow
+        Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+    }
+
+    # Trust PSGallery if not already trusted
+    $psGallery = Get-PSRepository -Name 'PSGallery' -ErrorAction SilentlyContinue
+    if ($psGallery -and $psGallery.InstallationPolicy -ne 'Trusted') {
+        Write-Host "Trusting PSGallery..." -ForegroundColor Yellow
+        Set-PSRepository -Name 'PSGallery' -InstallationPolicy Trusted
+    }
+
+    # Install Pester if not present
+    if (-not (Get-Module -ListAvailable -Name Pester)) {
+        Write-Host "Installing Pester module..." -ForegroundColor Yellow
+        Install-Module Pester -Scope CurrentUser -Force -AllowClobber -SkipPublisherCheck | Out-Null
+    }
 }
 
-# Trust PSGallery if not already trusted
-$psGallery = Get-PSRepository -Name 'PSGallery' -ErrorAction SilentlyContinue
-if ($psGallery -and $psGallery.InstallationPolicy -ne 'Trusted') {
-    Write-Host "Trusting PSGallery..." -ForegroundColor Yellow
-    Set-PSRepository -Name 'PSGallery' -InstallationPolicy Trusted
-}
-
-# Install Pester if not present
-if (-not (Get-Module -ListAvailable -Name Pester)) {
-    Write-Host "Installing Pester module..." -ForegroundColor Yellow
-    Install-Module Pester -Scope CurrentUser -Force -AllowClobber -SkipPublisherCheck | Out-Null
-}
-
-# Force load Pester 5.0.2+ (avoid 3.4.0 from Program Files)
+# Force load Pester 5.0.0+ (avoid 3.x from Program Files)
 Remove-Module -Name Pester -ErrorAction SilentlyContinue
-Import-Module -Name Pester -MinimumVersion 5.0.0 -Force
+try {
+    Import-Module -Name Pester -MinimumVersion 5.0.0 -Force -ErrorAction Stop
+}
+catch {
+    Write-Warning "Pester 5.0.0+ is not available. Re-run without -Quick to allow automatic installation."
+    exit 1
+}
 
 Write-Host "Running tests..." -ForegroundColor Cyan
 

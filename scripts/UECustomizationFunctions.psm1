@@ -82,6 +82,46 @@ function Find-RequiredFile {
     Write-Output $file.FullName
 }
 
+function Set-EnvironmentVariableUserAndSession {
+    <#
+    .SYNOPSIS
+        Sets an environment variable in both user and session scopes if it differs from current values.
+
+    .DESCRIPTION
+        Compares the provided value against current user and session environment variables.
+        Only writes if values differ, avoiding redundant registry updates.
+
+    .PARAMETER Name
+        The name of the environment variable.
+
+    .PARAMETER Value
+        The value to set.
+    #>
+    [CmdletBinding()]
+    param (
+        [Parameter(Mandatory = $true)] [string]$Name,
+        [Parameter(Mandatory = $true)] [string]$Value
+    )
+
+    $currentUserValue = [Environment]::GetEnvironmentVariable($Name, "User")
+    if ($currentUserValue -ne $Value) {
+        [Environment]::SetEnvironmentVariable($Name, $Value, "User")
+        Write-Verbose "Set user env $Name"
+    }
+    else {
+        Write-Verbose "User env $Name already set; skipping write"
+    }
+
+    $currentSessionValue = (Get-Item -Path "Env:$Name" -ErrorAction SilentlyContinue).Value
+    if ($currentSessionValue -ne $Value) {
+        Set-Item -Path "Env:$Name" -Value $Value
+        Write-Verbose "Set session env $Name"
+    }
+    else {
+        Write-Verbose "Session env $Name already set; skipping write"
+    }
+}
+
 function Invoke-UEUnpack {
     <#
     .SYNOPSIS
@@ -211,6 +251,7 @@ function Restore-EnvironmentVariables {
     .PARAMETER ConfigPath
         The full path to the environment.json configuration file.
 
+
     .EXAMPLE
         Restore-EnvironmentVariables -ConfigPath "C:\config\environment.json"
 
@@ -221,6 +262,7 @@ function Restore-EnvironmentVariables {
     param (
         [Parameter(Mandatory = $true)]
         [string]$ConfigPath
+
     )
 
     if (-not (Test-Path -Path $ConfigPath)) {
@@ -238,11 +280,10 @@ function Restore-EnvironmentVariables {
     $configData = Get-Content -Path $ConfigPath -Raw | ConvertFrom-Json
 
     Write-Host "Applying environment variables to current user and session..." -ForegroundColor Cyan
-    foreach ($key in $configData.PSObject.Properties.Name) {
-        $value = $configData.$key
-        Write-Verbose "Setting $key = $value"
-        [Environment]::SetEnvironmentVariable($key, [string]$value, "User")
-        Set-Item -Path "Env:$key" -Value ([string]$value)
+    $keys = $configData.PSObject.Properties.Name
+    foreach ($key in $keys) {
+        $value = [string]$configData.$key
+        Set-EnvironmentVariableUserAndSession -Name $key -Value $value
     }
     Write-Host "Environment variables restored successfully." -ForegroundColor Green
 }
@@ -269,6 +310,7 @@ function Set-EnvironmentConfiguration {
     .PARAMETER UnpackPath
         The path to the unpacked UE binaries.
 
+
     .OUTPUTS
         System.Collections.Specialized.OrderedDictionary
         Returns the configuration data that was created and applied.
@@ -292,6 +334,7 @@ function Set-EnvironmentConfiguration {
 
         [Parameter(Mandatory = $true)]
         [string]$UnpackPath
+
     )
 
     $configData = [ordered]@{
@@ -304,10 +347,11 @@ function Set-EnvironmentConfiguration {
     $configData | ConvertTo-Json | Set-Content -Path $ConfigPath -Encoding utf8
 
     Write-Host "Applying environment variables to current user and session..." -ForegroundColor Cyan
-    foreach ($kvp in $configData.GetEnumerator()) {
-        Write-Verbose "Setting $($kvp.Key) = $($kvp.Value)"
-        [Environment]::SetEnvironmentVariable($kvp.Key, [string]$kvp.Value, "User")
-        Set-Item -Path "Env:$($kvp.Key)" -Value ([string]$kvp.Value)
+    $entries = $configData.GetEnumerator()
+    foreach ($kvp in $entries) {
+        $key = $kvp.Key
+        $value = [string]$kvp.Value
+        Set-EnvironmentVariableUserAndSession -Name $key -Value $value
     }
     Write-Host "Environment variables persisted to user profile." -ForegroundColor Green
 
