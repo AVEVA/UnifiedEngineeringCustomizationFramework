@@ -38,8 +38,12 @@ process {
     $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins\"
     $configPath = Join-Path -Path $CustomizationRootDir -ChildPath "environment.json"
 
-    # Check if environment already exists
-    $envExists = (Test-Path $samplesFolder) -or (Test-Path $addinsFolder) -or (Test-Path $configPath)
+    $hasSamples = Test-Path $samplesFolder
+    $hasAddins = Test-Path $addinsFolder
+    $hasConfig = Test-Path $configPath
+
+    # Check if environment already exists (explicitly consider environment.json presence)
+    $envExists = $hasSamples -or $hasAddins -or $hasConfig
 
     if ($envExists -and -not $Force) {
         $shouldContinue = Resolve-ExistingEnvironment -ConfigPath $configPath -ScriptsPath $PSScriptRoot

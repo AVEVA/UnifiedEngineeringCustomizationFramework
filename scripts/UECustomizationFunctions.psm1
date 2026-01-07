@@ -698,42 +698,66 @@ function Resolve-ExistingEnvironment {
 
             $samplesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "samples"
             $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
+            $configPath = Join-Path -Path $CustomizationRootDir -ChildPath "environment.json"
 
             $foldersToCheck = @($samplesFolder, $addinsFolder)
             $existingFolders = @($foldersToCheck | Where-Object { Test-Path -Path $_ })
+            $configExists = Test-Path -Path $configPath
 
-            if ($existingFolders.Count -eq 0) {
+            if ($existingFolders.Count -eq 0 -and -not $configExists) {
                 Write-Host "No folders to clean. Environment is already clean." -ForegroundColor Green
                 return
             }
 
-            Write-Host "The following items will be deleted:" -ForegroundColor Yellow
-            $existingFolders | ForEach-Object { Write-Host "  - $_" -ForegroundColor Yellow }
-
-            if (-not $Force) {
-                $response = Read-Host "Do you want to delete these folders? (y/n)"
-                if ($response -ne 'y' -and $response -ne 'Y') {
-                    Write-Host "Cleanup cancelled." -ForegroundColor Yellow
-                    return
-                }
-            }
-
-            Write-Host "Deleting folders..." -ForegroundColor Yellow
+            $foldersToDelete = @()
+            $deleteConfig = $false
             foreach ($folder in $existingFolders) {
-                try {
-                    Remove-Item -Path $folder -Recurse -Force
-                    Write-Host "  Deleted: $folder" -ForegroundColor Green
+                if ($Force) {
+                    $foldersToDelete += $folder
+                    continue
                 }
-                catch {
-                    Write-Warning "Failed to delete: $folder. Error: $($_.Exception.Message)"
+
+                $folderName = Split-Path -Path $folder -Leaf
+                $prompt = "Delete folder '$folderName' at '$folder'? (y/n)"
+                $response = Read-Host $prompt
+                if ($response -eq 'y' -or $response -eq 'Y') {
+                    $foldersToDelete += $folder
                 }
             }
 
-            Write-Host "Removing environment configuration file..." -ForegroundColor Cyan
-            $rootPath = Split-Path -Path $PSScriptRoot -Parent
-            $configPath = Join-Path -Path $rootPath -ChildPath "environment.json"
-            
-            if (Test-Path -Path $configPath) {
+            if ($configExists) {
+                if ($Force) {
+                    $deleteConfig = $true
+                }
+                else {
+                    $prompt = "Delete environment configuration file at '$configPath'? (y/n)"
+                    $response = Read-Host $prompt
+                    if ($response -eq 'y' -or $response -eq 'Y') {
+                        $deleteConfig = $true
+                    }
+                }
+            }
+
+            if ($foldersToDelete.Count -eq 0 -and -not $deleteConfig) {
+                Write-Host "No folders selected for deletion. Cleanup cancelled." -ForegroundColor Yellow
+                return
+            }
+
+            if ($foldersToDelete.Count -gt 0) {
+                Write-Host "Deleting folders..." -ForegroundColor Yellow
+                foreach ($folder in $foldersToDelete) {
+                    try {
+                        Remove-Item -Path $folder -Recurse -Force
+                        Write-Host "  Deleted: $folder" -ForegroundColor Green
+                    }
+                    catch {
+                        Write-Warning "Failed to delete: $folder. Error: $($_.Exception.Message)"
+                    }
+                }
+            }
+
+            if ($deleteConfig) {
+                Write-Host "Removing environment configuration file..." -ForegroundColor Cyan
                 Remove-Item -Path $configPath -Force -ErrorAction SilentlyContinue
                 Write-Host "Environment configuration file removed." -ForegroundColor Green
             }

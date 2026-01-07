@@ -1,5 +1,5 @@
 ---
-name: ue-customization-manager
+name: "Unified Engineering Customization Manager"
 description: Manages AVEVA Unified Engineering (UE) customization environments. Orchestrates setup, add-in creation/removal, and environment cleanup with intelligent workflow guidance.
 tools: ["shell", "file-operations"]
 ---
