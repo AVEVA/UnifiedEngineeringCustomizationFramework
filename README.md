@@ -93,6 +93,7 @@ You can interact with the agent using natural language in the GitHub Copilot cha
 
 @ue-customization-manager Open the application
 ```
+> Tip: The agent will ask if you want to supply optional UE launch values (module, project, username, password, mdb) and will forward them to `Start-UE.ps1` for you.
 
 #### Cleanup Operations
 ```
@@ -373,10 +374,14 @@ pwsh -NoProfile -File scripts/Build-AddIns.ps1 -Directory C:\Path\To\Projects -C
 
 ### 6. Start-UE.ps1
 
-**Purpose:** Launches AVEVA Unified Engineering with the customization environment variables restored from the environment configuration file.
+**Purpose:** Launches AVEVA Unified Engineering with the customization environment variables restored from the environment configuration file, optionally forwarding UE launch arguments.
 
 **Parameters:**
-None. The script automatically locates and restores the configuration from `environment.json`.
+- `Module` (optional, alias `md`): UE module to run (`--module:<value>`)
+- `Project` (optional, aliases `proj`, `p`): Project name (`--project:<value>`)
+- `Username` (optional, aliases `user`, `u`): Username (`--username:<value>`)
+- `Password` (optional, aliases `pass`, `pw`): Password (`--password:<value>`)
+- `Mdb` (optional, alias `m`): MDB name (`--mdb:<value>`)
 
 **Usage:**
 
@@ -386,13 +391,17 @@ None. The script automatically locates and restores the configuration from `envi
 
 # Launch UE with verbose output
 .\scripts\Start-UE.ps1 -Verbose
+
+# Launch UE with optional UE arguments forwarded
+.\scripts\Start-UE.ps1 -Module Model -Project APS -Username SYSTEM -Password XXXXXX -Mdb ALL
 ```
 
 **What it does:**
 1. Reads the environment configuration from `environment.json`
 2. Restores the customization environment variables (CAF_ADDINS_PATH, CAF_UIC_PATH, UNIFIED_ENGINEERING_REFERENCE_PATH, etc.) to both user and session scopes
-3. Launches the AVEVA Unified Engineering application
-4. Displays warnings if `environment.json` is not found or environment restoration encounters issues
+3. Builds an optional UE argument list from provided parameters and forwards them to the `ue` executable
+4. Launches the AVEVA Unified Engineering application
+5. Displays warnings if `environment.json` is not found or environment restoration encounters issues
 
 **Requirements:**
 - `Setup-UECustomizationEnvironment.ps1` must have been run previously to create `environment.json`
