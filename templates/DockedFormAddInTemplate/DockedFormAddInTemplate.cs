@@ -2,31 +2,31 @@ using Aveva.ApplicationFramework;
 using Aveva.ApplicationFramework.Presentation;
 using Aveva.Core.Database;
 
-namespace TemplateAddIn
+namespace DockedFormAddInTemplate
 {
-    public class TemplateAddIn : IAddinInjected
+    public class DockedFormAddInTemplate : IAddinInjected
     {
         private DockedWindow _window;
-        private TemplateAddInControl _control;
-        private ShowTemplateAddInCommand _showCommand;
-        private const string AddinKey = "TemplateAddIn.DockedWindow";
+        private DockedFormAddInTemplateControl _control;
+        private ShowDockedFormAddInTemplateCommand _showCommand;
+        private const string AddinKey = "DockedFormAddInTemplate.DockedWindow";
 
-        public string Description => "TemplateAddIn scaffold for UE";
+        public string Description => "DockedFormAddInTemplate scaffold for UE";
 
-        public string Name => "TemplateAddIn";
+        public string Name => "DockedFormAddInTemplate";
 
         public void Start(IDependencyResolver resolver)
         {
             // Resolve window manager and create an empty docked window
             IWindowManager windowManager = DependencyResolver.GetImplementationOf<IWindowManager>();
-            _control = new TemplateAddInControl(resolver);
-            _window = windowManager.CreateDockedWindow(AddinKey, "TemplateAddIn", _control, DockedPosition.Right);
+            _control = new DockedFormAddInTemplateControl(resolver);
+            _window = windowManager.CreateDockedWindow(AddinKey, "DockedFormAddInTemplate", _control, DockedPosition.Right);
             _window.Width = 300;
             _window.SaveLayout = true;
 
             // Register command to show/hide the docked window
             ICommandManager commandManager = DependencyResolver.GetImplementationOf<ICommandManager>();
-            _showCommand = new ShowTemplateAddInCommand(_window);
+            _showCommand = new ShowDockedFormAddInTemplateCommand(_window);
             commandManager.Commands.Add(_showCommand);
         }
 
@@ -41,3 +41,4 @@ namespace TemplateAddIn
         }
     }
 }
+

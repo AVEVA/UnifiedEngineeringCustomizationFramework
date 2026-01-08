@@ -2,18 +2,18 @@ using System;
 using Aveva.ApplicationFramework;
 using Aveva.ApplicationFramework.Presentation;
 
-namespace TemplateAddIn
+namespace DockedFormAddInTemplate
 {
     /// <summary>
-    /// Manages visibility of the TemplateAddIn docked window. Designed for a StateButtonTool binding.
+    /// Manages visibility of the DockedFormAddInTemplate docked window. Designed for a StateButtonTool binding.
     /// </summary>
-    public class ShowTemplateAddInCommand : Command
+    public class ShowDockedFormAddInTemplateCommand : Command
     {
         private readonly DockedWindow _window;
 
-        public ShowTemplateAddInCommand(DockedWindow window)
+        public ShowDockedFormAddInTemplateCommand(DockedWindow window)
         {
-            Key = "TemplateAddIn.ShowWindow";
+            Key = "DockedFormAddInTemplate.ShowWindow";
             _window = window;
             _window.Closed += OnWindowClosed;
             DependencyResolver.GetImplementationOf<IWindowManager>().WindowLayoutLoaded += OnWindowLayoutLoaded;
@@ -42,3 +42,4 @@ namespace TemplateAddIn
         }
     }
 }
+

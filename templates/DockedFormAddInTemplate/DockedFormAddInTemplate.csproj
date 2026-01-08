@@ -12,12 +12,12 @@
     <ProjectGuid>{4D1B85C6-B8C0-4C14-A9BF-6DFF0E3A2C1C}</ProjectGuid>
     <OutputType>Library</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
-    <RootNamespace>TemplateAddIn</RootNamespace>
-    <AssemblyName>TemplateAddIn</AssemblyName>
+    <RootNamespace>DockedFormAddInTemplate</RootNamespace>
+    <AssemblyName>DockedFormAddInTemplate</AssemblyName>
     <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
   </PropertyGroup>
   <PropertyGroup>
-    <ReferencePath>$(SolutionDir)..\..\binaries</ReferencePath>
+    <ReferencePath>$(UNIFIED_ENGINEERING_REFERENCE_PATH)</ReferencePath>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <PlatformTarget>AnyCPU</PlatformTarget>
@@ -62,19 +62,19 @@
     <Reference Include="System.Xml.Linq" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="TemplateAddIn.cs" />
-    <Compile Include="TemplateAddInControl.cs">
+    <Compile Include="DockedFormAddInTemplate.cs" />
+    <Compile Include="DockedFormAddInTemplateControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="ShowTemplateAddInCommand.cs" />
+    <Compile Include="ShowDockedFormAddInTemplateCommand.cs" />
     <Compile Include="AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Properties\" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="TemplateAddInControl.resx">
-      <DependentUpon>TemplateAddInControl.cs</DependentUpon>
+    <EmbeddedResource Include="DockedFormAddInTemplateControl.resx">
+      <DependentUpon>DockedFormAddInTemplateControl.cs</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
@@ -85,6 +85,7 @@
     </PostBuildEvent>
   </PropertyGroup>
   <PropertyGroup>
-    <PostBuildEvent>copy /Y "$(TargetPath)" "$(SolutionDir)\..\..\addins\$(TargetFileName)"</PostBuildEvent>
+    <PostBuildEvent>copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"
+copy /Y "$(ProjectDir)DockedFormAddInTemplate.uic" "$(CAF_ADDINS_PATH)DockedFormAddInTemplate.uic"</PostBuildEvent>
   </PropertyGroup>
 </Project>

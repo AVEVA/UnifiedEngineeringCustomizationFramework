@@ -1,9 +1,9 @@
 using System.Windows.Forms;
 using Aveva.ApplicationFramework;
 
-namespace TemplateAddIn
+namespace DockedFormAddInTemplate
 {
-    public class TemplateAddInControl : UserControl
+    public class DockedFormAddInTemplateControl : UserControl
     {
 
         /// <summary>
@@ -15,7 +15,7 @@ namespace TemplateAddIn
         /// Constructor.
         /// </summary>
         /// <param name="dependencyResolver">The dependency resolver.</param>
-        public TemplateAddInControl(IDependencyResolver dependencyResolver)
+        public DockedFormAddInTemplateControl(IDependencyResolver dependencyResolver)
         {
             _dependencyResolver = dependencyResolver;
 
@@ -26,12 +26,13 @@ namespace TemplateAddIn
         {
             this.SuspendLayout();
             // 
-            // TemplateAddInControl
+            // DockedFormAddInTemplateControl
             // 
-            this.Name = "TemplateAddInControl";
+            this.Name = "DockedFormAddInTemplateControl";
             this.Size = new System.Drawing.Size(300, 700);
             this.ResumeLayout(false);
 
         }
     }
 }
+

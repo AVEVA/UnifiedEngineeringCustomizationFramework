@@ -430,3 +430,7 @@ FodyWeavers.xsd
 # UE Customization Environment directories
 samples/
 binaries/
+
+# test artefacts
+coverage.xml
+testResults.xml
