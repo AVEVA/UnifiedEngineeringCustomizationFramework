@@ -32,6 +32,35 @@ Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
 .\scripts\New-UEAddin.ps1 -AddinName "MyCustomAddin" -Template "DockedFormAddInTemplate"
 ```
 
+### AttributeBrowserAddInTemplate
+
+**Purpose:** Template for creating an attribute browser add-in that displays and manages element attributes in a docked window.
+
+**Description:**  
+The AttributeBrowserAddInTemplate provides a complete implementation for browsing element attributes in AVEVA Unified Engineering. It includes:
+
+- **AttributeBrowserAddInTemplate.cs** - Main add-in class with current element tracking
+- **ShowAttributeBrowserAddInTemplateCommand.cs** - Command handler for showing/hiding the attribute browser
+- **AttributeListControl.cs** - Custom control for displaying attribute lists
+- **AttributeListControl.Designer.cs** - Designer-generated code for the control
+- **AttributeListControl.resx** - UI resource file for the attribute list control
+- **AttributeBrowserAddInTemplate.uic** - User Interface Customization file defining the ribbon button
+- **AttributeBrowserAddInTemplate.csproj** - C# project file with proper build configuration
+- **AttributeBrowserAddInTemplate.sln** - Visual Studio solution file
+
+**Use When:**  
+You need to create an add-in that displays element attributes, responds to current element changes, or provides attribute browsing capabilities.
+
+**How to Use:**  
+Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
+1. Copy this entire template folder to `source/[YourAddinName]/`
+2. Rename all files and folders containing "AttributeBrowserAddInTemplate" to your add-in name
+3. Replace all text occurrences of "AttributeBrowserAddInTemplate" with your add-in name throughout the project
+
+```powershell
+.\scripts\New-UEAddin.ps1 -AddinName "MyAttributeBrowser" -Template "AttributeBrowserAddInTemplate"
+```
+
 ## Adding New Templates
 
 To add a new template to this directory:
