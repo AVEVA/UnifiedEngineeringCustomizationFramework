@@ -307,6 +307,9 @@ function Set-EnvironmentConfiguration {
     .PARAMETER AddinsFolder
         The path to the addins folder.
 
+    .PARAMETER PmlLibFolder
+        The path to the pmllib folder.
+
     .PARAMETER UnpackPath
         The path to the unpacked UE binaries.
 
@@ -316,7 +319,7 @@ function Set-EnvironmentConfiguration {
         Returns the configuration data that was created and applied.
 
     .EXAMPLE
-        Set-EnvironmentConfiguration -ConfigPath "C:\config\environment.json" -SamplesFolder "C:\samples" -AddinsFolder "C:\addins" -UnpackPath "C:\binaries"
+        Set-EnvironmentConfiguration -ConfigPath "C:\config\environment.json" -SamplesFolder "C:\samples" -AddinsFolder "C:\addins" -PmlLibFolder "C:\pmllib" -UnpackPath "C:\binaries"
 
     .NOTES
         This function persists environment variables to the user profile registry.
@@ -333,6 +336,9 @@ function Set-EnvironmentConfiguration {
         [string]$AddinsFolder,
 
         [Parameter(Mandatory = $true)]
+        [string]$PmlLibFolder,
+
+        [Parameter(Mandatory = $true)]
         [string]$UnpackPath
 
     )
@@ -340,6 +346,7 @@ function Set-EnvironmentConfiguration {
     $configData = [ordered]@{
         CAF_ADDINS_PATH                    = $AddinsFolder
         CAF_UIC_PATH                       = $AddinsFolder
+        PMLLIB_PATH                        = $PmlLibFolder
         UNIFIED_ENGINEERING_REFERENCE_PATH = $UnpackPath
     }
 
@@ -364,7 +371,7 @@ function Initialize-DirectoryStructure {
         Creates the customization environment directory structure.
 
     .DESCRIPTION
-        Creates the samples and addins directories required for the
+        Creates the samples, addins, and pmllib directories required for the
         UE customization environment.
 
     .PARAMETER SamplesFolder
@@ -390,6 +397,16 @@ function Initialize-DirectoryStructure {
     New-Item -Path $SamplesFolder -ItemType Directory | Out-Null
     Write-Host "Creating directory at $AddinsFolder..." -ForegroundColor Cyan
     New-Item -Path $AddinsFolder -ItemType Directory | Out-Null
+    
+    # Create pmllib directory structure
+    $rootDir = Split-Path -Path $SamplesFolder -Parent
+    $pmlLibRoot = Join-Path -Path $rootDir -ChildPath "pmllib"
+    Write-Host "Creating directory at $pmlLibRoot..." -ForegroundColor Cyan
+    New-Item -Path $pmlLibRoot -ItemType Directory | Out-Null
+    Write-Host "Creating PML library subdirectories..." -ForegroundColor Cyan
+    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "forms") -ItemType Directory | Out-Null
+    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "functions") -ItemType Directory | Out-Null
+    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "objects") -ItemType Directory | Out-Null
 }
 
 function Update-SampleCsprojReferences {
@@ -689,7 +706,7 @@ function Resolve-ExistingEnvironment {
                 Cleans up the UE customization environment folders.
 
             .DESCRIPTION
-                Deletes the samples and addins folders. The source folder containing
+                Deletes the samples, addins, and pmllib folders. The source folder containing
                 custom add-in projects is preserved; use Remove-UEAddin to delete
                 individual add-ins. Prompts unless -Force is provided.
 
@@ -711,9 +728,10 @@ function Resolve-ExistingEnvironment {
 
             $samplesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "samples"
             $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
+            $pmlLibFolder = Join-Path -Path $CustomizationRootDir -ChildPath "pmllib"
             $configPath = Join-Path -Path $CustomizationRootDir -ChildPath "environment.json"
 
-            $foldersToCheck = @($samplesFolder, $addinsFolder)
+            $foldersToCheck = @($samplesFolder, $addinsFolder, $pmlLibFolder)
             $existingFolders = @($foldersToCheck | Where-Object { Test-Path -Path $_ })
             $configExists = Test-Path -Path $configPath
 
@@ -823,6 +841,192 @@ function Resolve-ExistingEnvironment {
             $container.AppendChild($newNode) | Out-Null
         }
 
+        function Copy-UEAddinTemplate {
+            [CmdletBinding()]
+            param (
+                [Parameter(Mandatory = $true)] [string]$AddinName,
+                [Parameter(Mandatory = $true)] [string]$Template,
+                [Parameter(Mandatory = $true)] [string]$CustomizationRootDir
+            )
+
+            $templatesDir = Join-Path -Path $CustomizationRootDir -ChildPath "templates"
+            $sourceTemplateDir = Join-Path -Path $templatesDir -ChildPath $Template
+
+            if (-not (Test-Path -Path $templatesDir)) {
+                $exception = [System.IO.DirectoryNotFoundException]::new("Templates folder not found at: $templatesDir")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'TemplatesFolderMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $templatesDir
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            if (-not (Test-Path -Path $sourceTemplateDir)) {
+                $exception = [System.IO.DirectoryNotFoundException]::new("Template folder not found at: $sourceTemplateDir")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'TemplateFolderMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $sourceTemplateDir
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            # Detect UIC presence before copying
+            $templateUicFiles = Get-ChildItem -Path $sourceTemplateDir -Filter "*.uic" -File -ErrorAction SilentlyContinue
+            $hasUicFile = $templateUicFiles.Count -gt 0
+
+            Write-Host "Copying template and renaming to '$AddinName'..." -ForegroundColor Cyan
+            $targetAddinDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
+
+            $excludeDirs = @('bin', 'obj', '.vs', 'logs', 'log')
+            $excludeFiles = @('*.user', '*.suo', '*.rsuser', '*.userprefs', '*.pdb', '*.ipdb', '*.iobj', '*.obj', '*.pch', '*.log', '*.tlog', '*.tmp', '*.cache', '*.ilk')
+            $xdArgs = $excludeDirs | ForEach-Object { '/XD', $_ }
+            $xfArgs = $excludeFiles | ForEach-Object { '/XF', $_ }
+            $robocopyArgs = @($sourceTemplateDir, $targetAddinDir, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/R:2', '/W:1') + $xdArgs + $xfArgs
+            & robocopy @robocopyArgs | Out-Null
+            $rc = $LASTEXITCODE
+            if ($rc -ge 8) {
+                $exception = [System.InvalidOperationException]::new("Robocopy failed with exit code $rc while copying template.")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'RobocopyFailed',
+                    [System.Management.Automation.ErrorCategory]::InvalidOperation,
+                    $rc
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            $itemsToRename = Get-ChildItem -Path $targetAddinDir -Recurse -Force | Where-Object { $_.Name -like "*$Template*" }
+            foreach ($item in $itemsToRename) {
+                $newName = $item.Name -replace [regex]::Escape($Template), $AddinName
+                Rename-Item -Path $item.FullName -NewName $newName -Force
+            }
+
+            $filesToEdit = Get-ChildItem -Path $targetAddinDir -Recurse -File -Force
+            foreach ($file in $filesToEdit) {
+                (Get-Content $file.FullName -Raw) -replace [regex]::Escape($Template), $AddinName | Set-Content $file.FullName -Encoding UTF8
+            }
+
+            return [pscustomobject]@{
+                HasUicFile = $hasUicFile
+            }
+        }
+
+        function Update-UEAddinUICEntries {
+            [CmdletBinding()]
+            param (
+                [Parameter(Mandatory = $true)] [string]$AddinName,
+                [Parameter(Mandatory = $true)] [string]$CustomizationRootDir,
+                [Parameter(Mandatory = $true)] [bool]$HasUicFile,
+                [Parameter(Mandatory = $false)] [string]$Module
+            )
+
+            if (-not $HasUicFile) {
+                Write-Host "Template does not contain UI customization file, skipping module selection and addins/customization updates." -ForegroundColor Gray
+                return
+            }
+
+            $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
+            if (-not (Test-Path -Path $addinsFolder)) {
+                $exception = [System.IO.DirectoryNotFoundException]::new("Addins folder not found at: $addinsFolder. Run setup first.")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'AddinsFolderMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $addinsFolder
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            if ([string]::IsNullOrWhiteSpace($Module)) {
+                Write-Host "Available modules:" -ForegroundColor Cyan
+                Write-Host "1. Model"
+                Write-Host "2. Engineering"
+                Write-Host "3. EngineeringConfiguration"
+                Write-Host "4. Isodraft"
+                Write-Host "5. Draw"
+                Write-Host "6. Paragon"
+                Write-Host "7. Spooler"
+                Write-Host "8. Monitor"
+
+                $selection = Read-Host "Select a module (enter number)"
+
+                $moduleMap = @{
+                    '1' = 'Model'
+                    '2' = 'Engineering'
+                    '3' = 'EngineeringConfiguration'
+                    '4' = 'Isodraft'
+                    '5' = 'Draw'
+                    '6' = 'Paragon'
+                    '7' = 'Spooler'
+                    '8' = 'Monitor'
+                }
+
+                if (-not $moduleMap.ContainsKey($selection)) {
+                    $exception = [System.ArgumentException]::new("Invalid selection. Please select a number between 1 and 8.")
+                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                        $exception,
+                        'InvalidModuleSelection',
+                        [System.Management.Automation.ErrorCategory]::InvalidArgument,
+                        $selection
+                    )
+                    $PSCmdlet.ThrowTerminatingError($errorRecord)
+                }
+
+                $Module = $moduleMap[$selection]
+                Write-Host "Selected module: $Module" -ForegroundColor Green
+            }
+
+            $moduleFileMap = @{
+                'Model' = 'Design'
+                'Engineering' = 'Tags'
+                'EngineeringConfiguration' = 'Configuration'
+                'Isodraft' = 'Isodraft'
+                'Draw' = 'Draw'
+                'Paragon' = 'Paragon'
+                'Spooler' = 'Spooler'
+                'Monitor' = 'Monitor'
+            }
+
+            $filePrefix = $moduleFileMap[$Module]
+            Write-Host "Using module: $Module (files: $filePrefix)" -ForegroundColor Cyan
+
+            $addInsXmlPath = Join-Path -Path $addinsFolder -ChildPath "${filePrefix}Addins.xml"
+            if (-not (Test-Path -Path $addInsXmlPath)) {
+                $exception = [System.IO.FileNotFoundException]::new("${filePrefix}Addins.xml not found at: $addInsXmlPath")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'AddinsXmlMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $addInsXmlPath
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+            [xml]$addInsXml = Get-Content -Path $addInsXmlPath
+            Write-Host "Updating ${filePrefix}Addins.xml entries for '$AddinName'..." -ForegroundColor Cyan
+            Add-UEAddinStringEntry -XmlDoc $addInsXml -Value $AddinName
+            $addInsXml.Save($addInsXmlPath)
+
+            $customizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "${filePrefix}Customization.xml"
+            if (-not (Test-Path -Path $customizationXmlPath)) {
+                $exception = [System.IO.FileNotFoundException]::new("${filePrefix}Customization.xml not found at: $customizationXmlPath")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'CustomizationXmlMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $customizationXmlPath
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+            [xml]$customizationXml = Get-Content -Path $customizationXmlPath
+            $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
+            Add-UECustomizationFileEntry -XmlDoc $customizationXml -Name $AddinName -Path $uicPath
+            $customizationXml.Save($customizationXmlPath)
+        }
+
         function New-UEAddin {
             <#
             .SYNOPSIS
@@ -872,90 +1076,8 @@ function Resolve-ExistingEnvironment {
                 $PSCmdlet.ThrowTerminatingError($errorRecord)
             }
 
-            # Prompt for module if not specified
-            if ([string]::IsNullOrWhiteSpace($Module)) {
-                Write-Host "Available modules:" -ForegroundColor Cyan
-                Write-Host "1. Model"
-                Write-Host "2. Engineering"
-                Write-Host "3. EngineeringConfiguration"
-                Write-Host "4. Isodraft"
-                Write-Host "5. Draw"
-                Write-Host "6. Paragon"
-                Write-Host "7. Spooler"
-                Write-Host "8. Monitor"
-
-                $selection = Read-Host "Select a module (enter number)"
-
-                $moduleMap = @{
-                    '1' = 'Model'
-                    '2' = 'Engineering'
-                    '3' = 'EngineeringConfiguration'
-                    '4' = 'Isodraft'
-                    '5' = 'Draw'
-                    '6' = 'Paragon'
-                    '7' = 'Spooler'
-                    '8' = 'Monitor'
-                }
-
-                if (-not $moduleMap.ContainsKey($selection)) {
-                    $exception = [System.ArgumentException]::new("Invalid selection. Please select a number between 1 and 8.")
-                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                        $exception,
-                        'InvalidModuleSelection',
-                        [System.Management.Automation.ErrorCategory]::InvalidArgument,
-                        $selection
-                    )
-                    $PSCmdlet.ThrowTerminatingError($errorRecord)
-                }
-
-                $Module = $moduleMap[$selection]
-                Write-Host "Selected module: $Module" -ForegroundColor Green
-            }
-
-            # Map module names to file names
-            $moduleFileMap = @{
-                'Model' = 'Design'
-                'Engineering' = 'Tags'
-                'EngineeringConfiguration' = 'Configuration'
-                'Isodraft' = 'Isodraft'
-                'Draw' = 'Draw'
-                'Paragon' = 'Paragon'
-                'Spooler' = 'Spooler'
-                'Monitor' = 'Monitor'
-            }
-
-            $filePrefix = $moduleFileMap[$Module]
-            Write-Host "Using module: $Module (files: $filePrefix)" -ForegroundColor Cyan
-
             $CustomizationRootDir = if ([string]::IsNullOrWhiteSpace($CustomizationRootDirOverride)) { Split-Path -Path $PSScriptRoot -Parent } else { $CustomizationRootDirOverride }
             Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
-            $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
-            if (-not (Test-Path -Path $addinsFolder)) {
-                $exception = [System.IO.DirectoryNotFoundException]::new("Addins folder not found at: $addinsFolder. Run setup first.")
-                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                    $exception,
-                    'AddinsFolderMissing',
-                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
-                    $addinsFolder
-                )
-                $PSCmdlet.ThrowTerminatingError($errorRecord)
-            }
-
-            $addInsXmlPath = Join-Path -Path $addinsFolder -ChildPath "${filePrefix}Addins.xml"
-            if (-not (Test-Path -Path $addInsXmlPath)) {
-                $exception = [System.IO.FileNotFoundException]::new("${filePrefix}Addins.xml not found at: $addInsXmlPath")
-                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                    $exception,
-                    'AddinsXmlMissing',
-                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
-                    $addInsXmlPath
-                )
-                $PSCmdlet.ThrowTerminatingError($errorRecord)
-            }
-            [xml]$addInsXml = Get-Content -Path $addInsXmlPath
-            Write-Host "Updating ${filePrefix}Addins.xml entries for '$AddinName'..." -ForegroundColor Cyan
-            Add-UEAddinStringEntry -XmlDoc $addInsXml -Value $AddinName
-            $addInsXml.Save($addInsXmlPath)
 
             Write-Host "Selecting template..." -ForegroundColor Cyan
             $templatesDir = Join-Path -Path $CustomizationRootDir -ChildPath "templates"
@@ -991,74 +1113,8 @@ function Resolve-ExistingEnvironment {
                 Write-Host "Selected template: $Template" -ForegroundColor Green
             }
 
-            $sourceTemplateDir = Join-Path -Path $templatesDir -ChildPath $Template
-            if (-not (Test-Path -Path $sourceTemplateDir)) {
-                $exception = [System.IO.DirectoryNotFoundException]::new("Template folder not found at: $sourceTemplateDir")
-                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                    $exception,
-                    'TemplateFolderMissing',
-                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
-                    $sourceTemplateDir
-                )
-                $PSCmdlet.ThrowTerminatingError($errorRecord)
-            }
-
-            # Check if template contains a .uic file
-            $templateUicFiles = Get-ChildItem -Path $sourceTemplateDir -Filter "*.uic" -File -ErrorAction SilentlyContinue
-            $hasUicFile = $templateUicFiles.Count -gt 0
-
-            if ($hasUicFile) {
-                Write-Host "Template contains UI customization file, updating ${filePrefix}Customization.xml..." -ForegroundColor Cyan
-                $customizationXmlPath = Join-Path -Path $addinsFolder -ChildPath "${filePrefix}Customization.xml"
-                if (-not (Test-Path -Path $customizationXmlPath)) {
-                    $exception = [System.IO.FileNotFoundException]::new("${filePrefix}Customization.xml not found at: $customizationXmlPath")
-                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                        $exception,
-                        'CustomizationXmlMissing',
-                        [System.Management.Automation.ErrorCategory]::ObjectNotFound,
-                        $customizationXmlPath
-                    )
-                    $PSCmdlet.ThrowTerminatingError($errorRecord)
-                }
-                [xml]$customizationXml = Get-Content -Path $customizationXmlPath
-                $uicPath = Join-Path -Path $addinsFolder -ChildPath "$AddinName.uic"
-                Add-UECustomizationFileEntry -XmlDoc $customizationXml -Name $AddinName -Path $uicPath
-                $customizationXml.Save($customizationXmlPath)
-            } else {
-                Write-Host "Template does not contain UI customization file, skipping ${filePrefix}Customization.xml update." -ForegroundColor Gray
-            }
-
-            Write-Host "Copying template and renaming to '$AddinName'..." -ForegroundColor Cyan
-            $targetAddinDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
-
-            $excludeDirs = @('bin', 'obj', '.vs', 'logs', 'log')
-            $excludeFiles = @('*.user', '*.suo', '*.rsuser', '*.userprefs', '*.pdb', '*.ipdb', '*.iobj', '*.obj', '*.pch', '*.log', '*.tlog', '*.tmp', '*.cache', '*.ilk')
-            $xdArgs = $excludeDirs | ForEach-Object { '/XD', $_ }
-            $xfArgs = $excludeFiles | ForEach-Object { '/XF', $_ }
-            $robocopyArgs = @($sourceTemplateDir, $targetAddinDir, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/R:2', '/W:1') + $xdArgs + $xfArgs
-            & robocopy @robocopyArgs | Out-Null
-            $rc = $LASTEXITCODE
-            if ($rc -ge 8) {
-                $exception = [System.InvalidOperationException]::new("Robocopy failed with exit code $rc while copying template.")
-                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                    $exception,
-                    'RobocopyFailed',
-                    [System.Management.Automation.ErrorCategory]::InvalidOperation,
-                    $rc
-                )
-                $PSCmdlet.ThrowTerminatingError($errorRecord)
-            }
-
-            $itemsToRename = Get-ChildItem -Path $targetAddinDir -Recurse -Force | Where-Object { $_.Name -like "*$Template*" }
-            foreach ($item in $itemsToRename) {
-                $newName = $item.Name -replace [regex]::Escape($Template), $AddinName
-                Rename-Item -Path $item.FullName -NewName $newName -Force
-            }
-
-            $filesToEdit = Get-ChildItem -Path $targetAddinDir -Recurse -File -Force
-            foreach ($file in $filesToEdit) {
-                (Get-Content $file.FullName -Raw) -replace [regex]::Escape($Template), $AddinName | Set-Content $file.FullName -Encoding UTF8
-            }
+            $copyResult = Copy-UEAddinTemplate -AddinName $AddinName -Template $Template -CustomizationRootDir $CustomizationRootDir
+            Update-UEAddinUICEntries -AddinName $AddinName -CustomizationRootDir $CustomizationRootDir -HasUicFile $copyResult.HasUicFile -Module $Module
 
             Write-Host "Add-in '$AddinName' created successfully." -ForegroundColor Green
         }

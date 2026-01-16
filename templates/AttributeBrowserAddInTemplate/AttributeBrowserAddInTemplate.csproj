@@ -74,12 +74,6 @@
     <Folder Include="Properties\" />
   </ItemGroup>
   <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
-  <PropertyGroup Condition="Exists('$(VIEW_ROOT)')">
-    <PostBuildEvent>
-      call %25MAKE_TOOLS_CC%25\xinstall -c $(TargetPath) %25PDMSINSTALL%25\$(XBIN)
-      if exist $(TargetDir)$(TargetName).pdb call %25MAKE_TOOLS_CC%25\xinstall -c $(TargetDir)$(TargetName).pdb $(PDMSINSTALL)\$(XBIN)
-    </PostBuildEvent>
-  </PropertyGroup>
   <PropertyGroup>
     <PostBuildEvent>copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"
 copy /Y "$(ProjectDir)AttributeBrowserAddInTemplate.uic" "$(CAF_ADDINS_PATH)AttributeBrowserAddInTemplate.uic"</PostBuildEvent>
