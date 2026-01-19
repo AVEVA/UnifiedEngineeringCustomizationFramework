@@ -1271,6 +1271,4 @@ function Resolve-ExistingEnvironment {
             Write-Host "Add-in '$AddinName' removed successfully." -ForegroundColor Green
         }
 
-        Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Resolve-ExistingEnvironment, Clear-UECustomizationEnvironment, New-UEAddin, Remove-UEAddin, Update-SampleCsprojReferences
-
-    Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Resolve-ExistingEnvironment, Update-SampleCsprojReferences
+        Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentVariableUserAndSession, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Resolve-ExistingEnvironment, Clear-UECustomizationEnvironment, New-UEAddin, Remove-UEAddin, Update-SampleCsprojReferences
