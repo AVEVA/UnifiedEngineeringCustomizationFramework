@@ -4,6 +4,12 @@ $modulePath = Join-Path -Path (Split-Path -Parent $PSScriptRoot) -ChildPath 'UEC
 Import-Module -Name $modulePath -Force -ErrorAction Stop
 
 Describe 'UECustomizationFunctions Module' {
+    BeforeAll {
+        Mock -CommandName Set-EnvironmentVariableUserAndSession -ModuleName UECustomizationFunctions -MockWith {
+            Set-Item -Path ("Env:{0}" -f $Name) -Value $Value
+        }
+    }
+
     It 'imports without errors' {
         { Get-Command -Module UECustomizationFunctions | Out-Null } | Should -Not -Throw
     }
