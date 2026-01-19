@@ -346,7 +346,7 @@ function Set-EnvironmentConfiguration {
     $configData = [ordered]@{
         CAF_ADDINS_PATH                    = $AddinsFolder
         CAF_UIC_PATH                       = $AddinsFolder
-        PMLLIB_PATH                        = $PmlLibFolder
+        CUSTOM_PMLLIB                      = $PmlLibFolder
         UNIFIED_ENGINEERING_REFERENCE_PATH = $UnpackPath
     }
 

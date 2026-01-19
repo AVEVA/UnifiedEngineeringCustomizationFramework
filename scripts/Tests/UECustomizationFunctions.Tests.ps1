@@ -113,9 +113,10 @@ Describe 'UECustomizationFunctions Module' {
                 $configPath = Join-Path $tempRoot.FullName 'environment.json'
                 $samples = Join-Path $tempRoot.FullName 'samples'
                 $addins  = Join-Path $tempRoot.FullName 'addins'
+                $pmlLib  = Join-Path $tempRoot.FullName 'pmllib'
                 $unpack  = Join-Path $tempRoot.FullName 'binaries'
                 
-                $config = Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samples -AddinsFolder $addins -UnpackPath $unpack
+                $config = Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samples -AddinsFolder $addins -PmlLibFolder $pmlLib -UnpackPath $unpack
                 
                 Test-Path $configPath | Should -BeTrue
                 $config.CAF_ADDINS_PATH | Should -Be $addins
@@ -133,9 +134,10 @@ Describe 'UECustomizationFunctions Module' {
                 $configPath = Join-Path $tempRoot.FullName 'environment.json'
                 $samples = Join-Path $tempRoot.FullName 'samples'
                 $addins  = Join-Path $tempRoot.FullName 'addins'
+                $pmlLib  = Join-Path $tempRoot.FullName 'pmllib'
                 $unpack  = Join-Path $tempRoot.FullName 'binaries'
                 
-                Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samples -AddinsFolder $addins -UnpackPath $unpack
+                Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samples -AddinsFolder $addins -PmlLibFolder $pmlLib -UnpackPath $unpack
                 
                 $env:CAF_ADDINS_PATH | Should -Be $addins
                 $env:CAF_UIC_PATH | Should -Be $addins
@@ -158,10 +160,11 @@ Describe 'UECustomizationFunctions Module' {
                 $configPath = Join-Path $tempRoot.FullName 'environment.json'
                 $samples = Join-Path $tempRoot.FullName 'samples'
                 $addins  = Join-Path $tempRoot.FullName 'addins'
+                $pmlLib  = Join-Path $tempRoot.FullName 'pmllib'
                 $unpack  = Join-Path $tempRoot.FullName 'binaries'
                 
                 # Create config via Set-EnvironmentConfiguration
-                Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samples -AddinsFolder $addins -UnpackPath $unpack
+                Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samples -AddinsFolder $addins -PmlLibFolder $pmlLib -UnpackPath $unpack
                 
                 # Clear session variables
                 Remove-Item -Path 'Env:CAF_ADDINS_PATH' -ErrorAction SilentlyContinue
@@ -318,10 +321,10 @@ Describe 'UECustomizationFunctions Module' {
                 $afterNoUic | Should -Not -Match 'Headless\.uic'
                 $afterNoUic | Should -Not -Match 'Name="Headless"'
 
-                # Also ensure DesignAddins.xml contains both names
+                # Also ensure DesignAddins.xml contains the UI addin but not the headless one
                 [string]$addinsXml = Get-Content -Path $designAddinsXmlPath -Raw
                 $addinsXml | Should -Match '<string>UiAddin</string>'
-                $addinsXml | Should -Match '<string>Headless</string>'
+                $addinsXml | Should -Not -Match '<string>Headless</string>'
             }
             finally {
                 Remove-Item -Path $tempRoot.FullName -Recurse -Force -ErrorAction SilentlyContinue

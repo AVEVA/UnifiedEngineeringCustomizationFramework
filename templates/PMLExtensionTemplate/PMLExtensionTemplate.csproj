@@ -71,7 +71,7 @@
   <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>
     <PostBuildEvent>copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"
-copy /Y "$(ProjectDir)PMLExtensionTemplate.pmlfnc" "$(PMLLIB_PATH)functions\PMLExtensionTemplate.pmlfnc"</PostBuildEvent>
+copy /Y "$(ProjectDir)PMLExtensionTemplate.pmlfnc" "$(CUSTOM_PMLLIB)functions\PMLExtensionTemplate.pmlfnc"</PostBuildEvent>
   </PropertyGroup>
 </Project>
 
