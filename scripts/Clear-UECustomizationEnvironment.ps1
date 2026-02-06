@@ -3,7 +3,7 @@
     Cleans up the UE Customization environment by removing generated folders.
 
 .DESCRIPTION
-    This script removes the samples andaddins folders from the
+    This script removes the addins and pmllib folders from the
     customization directory. It also removes any add-in folders in the source
     directory except for the TemplateAddIn folder. It can be called standalone
     or by other scripts to prepare for a fresh setup.

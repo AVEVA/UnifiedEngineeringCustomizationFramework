@@ -34,18 +34,16 @@ begin {
 }
 
 process {
-    $samplesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "samples\"
     $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins\"
     $pmlLibFolder = Join-Path -Path $CustomizationRootDir -ChildPath "pmllib\"
     $configPath = Join-Path -Path $CustomizationRootDir -ChildPath "environment.json"
 
-    $hasSamples = Test-Path $samplesFolder
     $hasAddins = Test-Path $addinsFolder
     $hasPmlLib = Test-Path $pmlLibFolder
     $hasConfig = Test-Path $configPath
 
     # Check if environment already exists (explicitly consider environment.json presence)
-    $envExists = $hasSamples -or $hasAddins -or $hasPmlLib -or $hasConfig
+    $envExists = $hasAddins -or $hasPmlLib -or $hasConfig
 
     if ($envExists -and -not $Force) {
         $shouldContinue = Resolve-ExistingEnvironment -ConfigPath $configPath -ScriptsPath $PSScriptRoot
@@ -58,13 +56,13 @@ process {
         Invoke-EnvironmentCleanup -ScriptsPath $PSScriptRoot
     }
 
-    Initialize-DirectoryStructure -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder
+    Initialize-DirectoryStructure -AddinsFolder $addinsFolder
 
     $latestUnpackPath = Invoke-UEUnpack
 
-    Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder -PmlLibFolder $pmlLibFolder -UnpackPath $latestUnpackPath
+    Set-EnvironmentConfiguration -ConfigPath $configPath -AddinsFolder $addinsFolder -PmlLibFolder $pmlLibFolder -UnpackPath $latestUnpackPath
 
-    Install-UEFiles -UnpackPath $latestUnpackPath -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder
+    Install-UEFiles -UnpackPath $latestUnpackPath -AddinsFolder $addinsFolder
 
     Write-Host "Finished." -ForegroundColor Green
 }
