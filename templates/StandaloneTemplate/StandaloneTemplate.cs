@@ -21,22 +21,70 @@ namespace StandaloneTemplate
         {
             Console.WriteLine($"Started standalone application: {string.Join(" ", args)}");
 
-            // Initialize the standalone helper
-            var helper = new StandaloneHelper();
-            var e3dConfig = helper.SetEnvironment();
-            helper.Start();
+            string projectName;
+            string userName;
+            string password;
+            string mdbName;
+            int moduleNumber;
+
+            // Check if command line arguments are provided
+            if (args.Length >= 5)
+            {
+                // Use command line arguments
+                projectName = args[0];
+                userName = args[1];
+                password = args[2];
+                mdbName = args[3];
+                
+                if (!int.TryParse(args[4], out moduleNumber))
+                {
+                    Console.WriteLine("Invalid module number. Using default (78 - Model).");
+                    moduleNumber = 78;
+                }
+            }
+            else
+            {
+                // Interactive mode - prompt for values
+                Console.WriteLine("No arguments provided. Enter project details:");
+                Console.WriteLine();
+
+                Console.Write("Project Name: ");
+                projectName = Console.ReadLine();
+
+                Console.Write("User Name: ");
+                userName = Console.ReadLine();
+
+                Console.Write("Password: ");
+                password = ReadPassword();
+                Console.WriteLine();
+
+                Console.Write("MDB Name: ");
+                mdbName = Console.ReadLine();
+
+                Console.Write("Module Number (default 1): ");
+                string moduleInput = Console.ReadLine();
+                if (string.IsNullOrWhiteSpace(moduleInput) || !int.TryParse(moduleInput, out moduleNumber))
+                {
+                    moduleNumber = 1;
+                    Console.WriteLine("Using default module number: 78");
+                }
+
+                Console.WriteLine();
+            }
+
+            Standalone.Start(moduleNumber);
 
             // Open the project
             if (!Standalone.Open(
-                    e3dConfig["PROJECTNAME"],
-                    e3dConfig["USER"],
-                    e3dConfig["AUTH"],
-                    e3dConfig["MDB"],
+                    projectName,
+                    userName,
+                    password,
+                    mdbName,
                     out var error))
             {
                 Console.WriteLine("Failed to open project:");
                 error.Output();
-                helper.Stop();
+                Standalone.Quit();
                 Environment.Exit(1);
             }
 
@@ -49,7 +97,7 @@ namespace StandaloneTemplate
             Project.CurrentProject.Close();
             Console.WriteLine("Project closed.");
 
-            helper.Stop();
+            Standalone.Quit();
             Console.WriteLine("Standalone application finished.");
             Environment.Exit(0);
         }
@@ -100,6 +148,36 @@ namespace StandaloneTemplate
 
             // Example: Save work (uncomment when you want to persist changes)
             // MDB.CurrentMDB.SaveWork("Savework by standalone .NET application");
+        }
+
+        /// <summary>
+        /// Reads a password from the console without displaying it.
+        /// </summary>
+        /// <returns>The password entered by the user</returns>
+        private static string ReadPassword()
+        {
+            string password = "";
+            ConsoleKeyInfo key;
+
+            do
+            {
+                key = Console.ReadKey(true);
+
+                // Backspace handling
+                if (key.Key == ConsoleKey.Backspace && password.Length > 0)
+                {
+                    password = password.Substring(0, password.Length - 1);
+                    Console.Write("\b \b");
+                }
+                // Normal character input
+                else if (!char.IsControl(key.KeyChar))
+                {
+                    password += key.KeyChar;
+                    Console.Write("*");
+                }
+            } while (key.Key != ConsoleKey.Enter);
+
+            return password;
         }
     }
 }
