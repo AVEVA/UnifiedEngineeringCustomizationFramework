@@ -1,7 +1,9 @@
 using System;
 using System.Data;
 using System.Globalization;
+using System.Net.Http;
 using System.Text;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Aveva.ApplicationFramework;
 using Newtonsoft.Json.Linq;
@@ -59,6 +61,7 @@ namespace WebEndpointAddInTemplate
             this.txtUrl.Name = "txtUrl";
             this.txtUrl.Size = new System.Drawing.Size(237, 20);
             this.txtUrl.TabIndex = 1;
+            this.txtUrl.Text = "https://jsonplaceholder.typicode.com/users";
             // 
             // gridOutput
             // 
@@ -96,40 +99,42 @@ namespace WebEndpointAddInTemplate
 
         }
 
-        private void btnConnect_Click(object sender, EventArgs e)
+        private async void btnConnect_Click(object sender, EventArgs e)
         {
-            string json = GenerateRandomJson(); // this should call a real web endpoint
-            BindJsonToGrid(json);
+            try
+            {
+                string url = string.IsNullOrWhiteSpace(txtUrl.Text) 
+                    ? "https://jsonplaceholder.typicode.com/users" 
+                    : txtUrl.Text;
+
+                btnConnect.Enabled = false;
+                btnConnect.Text = "Loading...";
+
+                string json = await FetchJsonFromUrl(url);
+                BindJsonToGrid(json);
+
+                btnConnect.Text = "Connect";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error fetching data: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                btnConnect.Text = "Connect";
+            }
+            finally
+            {
+                btnConnect.Enabled = true;
+            }
         }
 
-        private string GenerateRandomJson()
+        private async Task<string> FetchJsonFromUrl(string url)
         {
-            Random random = new Random();
-            StringBuilder builder = new StringBuilder();
-
-            builder.Append("{");
-            builder.AppendFormat(CultureInfo.InvariantCulture, "\"requestId\":\"REQ-{0}\",", random.Next(1000, 9999));
-            builder.AppendFormat(CultureInfo.InvariantCulture, "\"name\":\"Endpoint {0}\",", random.Next(1, 100));
-            builder.AppendFormat(CultureInfo.InvariantCulture, "\"isActive\":{0},", random.Next(0, 2) == 0 ? "false" : "true");
-            builder.AppendFormat(CultureInfo.InvariantCulture, "\"count\":{0},", random.Next(5, 25));
-            builder.AppendFormat(CultureInfo.InvariantCulture, "\"score\":{0},", (random.NextDouble() * 100).ToString("0.00", CultureInfo.InvariantCulture));
-            builder.Append("\"tags\":[");
-            builder.AppendFormat(CultureInfo.InvariantCulture, "\"tag-{0}\",\"tag-{1}\",\"tag-{2}\"],", random.Next(1, 9), random.Next(10, 19), random.Next(20, 29));
-            builder.Append("\"metrics\":{");
-            builder.AppendFormat(CultureInfo.InvariantCulture, "\"temperature\":{0},", (random.NextDouble() * 50).ToString("0.0", CultureInfo.InvariantCulture));
-            builder.AppendFormat(CultureInfo.InvariantCulture, "\"pressure\":{0},", (90 + (random.NextDouble() * 20)).ToString("0.0", CultureInfo.InvariantCulture));
-            builder.AppendFormat(CultureInfo.InvariantCulture, "\"status\":\"{0}\"", random.Next(0, 2) == 0 ? "ok" : "warning");
-            builder.Append("},");
-            builder.Append("\"items\":[");
-            builder.AppendFormat(CultureInfo.InvariantCulture, "{{\"id\":{0},\"value\":\"Value {1}\"}},", random.Next(100, 999), random.Next(1, 50));
-            builder.AppendFormat(CultureInfo.InvariantCulture, "{{\"id\":{0},\"value\":\"Value {1}\"}}", random.Next(100, 999), random.Next(51, 99));
-            builder.Append("],");
-            builder.Append("\"history\":[");
-            builder.AppendFormat(CultureInfo.InvariantCulture, "{0},{1},{2}", random.Next(1, 10), random.Next(10, 20), random.Next(20, 30));
-            builder.Append("]");
-            builder.Append("}");
-
-            return builder.ToString();
+            using (HttpClient client = new HttpClient())
+            {
+                client.Timeout = TimeSpan.FromSeconds(30);
+                HttpResponseMessage response = await client.GetAsync(url);
+                response.EnsureSuccessStatusCode();
+                return await response.Content.ReadAsStringAsync();
+            }
         }
 
         private void BindJsonToGrid(string json)
