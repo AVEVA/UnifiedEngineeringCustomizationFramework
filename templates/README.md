@@ -61,6 +61,44 @@ Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
 .\scripts\New-UEAddin.ps1 -AddinName "MyAttributeBrowser" -Template "AttributeBrowserAddInTemplate"
 ```
 
+### WebEndpointAddInTemplate
+
+**Purpose:** Template for creating web/API endpoint integration add-ins with JSON data handling and visualization in a docked window.
+
+**Description:**  
+The WebEndpointAddInTemplate provides a foundation for building add-ins that integrate with web services, REST APIs, or handle JSON data. It includes:
+
+- **WebEndpointAddInTemplate.cs** - Main add-in class implementing the add-in interface
+- **ShowWebEndpointAddInTemplateCommand.cs** - Command handler for showing/hiding the docked window
+- **WebEndpointAddInTemplateControl.cs** - Windows Forms UserControl with DataGridView for JSON visualization
+- **WebEndpointAddInTemplateControl.resx** - UI resource file for the control
+- **WebEndpointAddInTemplate.uic** - User Interface Customization file defining the ribbon tab and button
+- **WebEndpointAddInTemplate.csproj** - C# project file configured with Newtonsoft.Json reference
+- **WebEndpointAddInTemplate.sln** - Visual Studio solution file
+
+**Features:**
+- Pre-configured JSON parsing and handling using Newtonsoft.Json
+- DataGridView control for displaying hierarchical JSON data
+- Example implementation of JSON generation and visualization
+- Button-based interaction pattern for triggering data operations
+
+**Use When:**  
+You need to create an add-in that:
+- Communicates with external web services or REST APIs
+- Processes and displays JSON data
+- Integrates external data sources into AVEVA Unified Engineering
+- Requires structured data visualization in a grid format
+
+**How to Use:**  
+Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
+1. Copy this entire template folder to `source/[YourAddinName]/`
+2. Rename all files and folders containing "WebEndpointAddInTemplate" to your add-in name
+3. Replace all text occurrences of "WebEndpointAddInTemplate" with your add-in name throughout the project
+
+```powershell
+.\scripts\New-UEAddin.ps1 -AddinName "MyApiConnector" -Template "WebEndpointAddInTemplate"
+```
+
 ## Adding New Templates
 
 To add a new template to this directory:
