@@ -4,6 +4,16 @@ This directory contains template projects for creating AVEVA Unified Engineering
 
 ## Available Templates
 
+Current template folders in this repository:
+
+- DockedFormAddInTemplate
+- AttributeBrowserAddInTemplate
+- WebEndpointAddInTemplate
+- FlexibleExplorerAddInTemplate
+- NetGridAddInTemplate
+- PMLExtensionTemplate
+- PMLGridTemplate
+
 ### DockedFormAddInTemplate
 
 **Purpose:** Base template for creating a docked form AVEVA Unified Engineering add-in with UI customization.
@@ -99,6 +109,98 @@ Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
 .\scripts\New-UEAddin.ps1 -AddinName "MyApiConnector" -Template "WebEndpointAddInTemplate"
 ```
 
+### FlexibleExplorerAddInTemplate
+
+**Purpose:** Template for building a flexible explorer-style add-in with custom refresh behavior and tree/grid-style navigation UI.
+
+**Description:**  
+The FlexibleExplorerAddInTemplate provides a structured starting point for explorer-like add-ins with custom refresh management. It includes:
+
+- **FlexibleExplorerAddInTemplate.cs** - Main add-in class implementing the add-in entry points
+- **ShowFlexibleExplorerAddInTemplateCommand.cs** - Command handler for displaying the explorer UI
+- **MyFlexibleExplorerControl.cs** - User control that hosts the explorer interface
+- **MyFlexibleExplorerControl.resx** - UI resource file for the explorer control
+- **MyCustomRefreshManager.cs** - Example refresh manager for controlling explorer updates
+- **FlexibleExplorerAddInTemplate.uic** - User Interface Customization file for ribbon/command integration
+- **FlexibleExplorerAddInTemplate.xml** - Template XML/configuration metadata used by the explorer pattern
+- **FlexibleExplorerAddInTemplate.csproj** - C# project file
+- **FlexibleExplorerAddInTemplate.sln** - Visual Studio solution file
+
+**Use When:**  
+You need an add-in with an explorer-style UX, custom refresh logic, and structured element/data browsing.
+
+**How to Use:**
+
+```powershell
+.\scripts\New-UEAddin.ps1 -AddinName "MyExplorerAddin" -Template "FlexibleExplorerAddInTemplate"
+```
+
+### NetGridAddInTemplate
+
+**Purpose:** Template for creating a docked add-in that displays and interacts with data in a .NET grid control.
+
+**Description:**  
+The NetGridAddInTemplate provides a ready-to-customize grid-based UI add-in. It includes:
+
+- **NetGridAddInTemplate.cs** - Main add-in class
+- **ShowNetGridAddInTemplateCommand.cs** - Command handler for launching the grid panel
+- **NetGridAddInTemplateControl.cs** - User control containing grid UI logic
+- **NetGridAddInTemplateControl.resx** - UI resource file for the grid control
+- **NetGridAddInTemplate.uic** - Ribbon/toolbar UI customization definition
+- **NetGridAddInTemplate.csproj** - C# project file
+- **NetGridAddInTemplate.sln** - Visual Studio solution file
+
+**Use When:**  
+You need tabular data presentation/editing in a docked panel using standard .NET UI components.
+
+**How to Use:**
+
+```powershell
+.\scripts\New-UEAddin.ps1 -AddinName "MyGridAddin" -Template "NetGridAddInTemplate"
+```
+
+### PMLExtensionTemplate
+
+**Purpose:** Template for creating PML extension logic with C#-backed methods and packaged PML function definitions.
+
+**Description:**  
+The PMLExtensionTemplate is focused on extending PML behavior rather than building a docked WinForms UI. It includes:
+
+- **PMLExtensionTemplateMethods.cs** - C# implementation of extension methods exposed to PML
+- **PMLExtensionTemplate.pmlfnc** - PML function definition file
+- **PMLExtensionTemplate.csproj** - C# project file
+- **PMLExtensionTemplate.sln** - Visual Studio solution file
+
+**Use When:**  
+You want to add backend/business logic callable from PML scripts without building a full docked form add-in.
+
+**How to Use:**
+
+```powershell
+.\scripts\New-UEAddin.ps1 -AddinName "MyPMLExtension" -Template "PMLExtensionTemplate"
+```
+
+### PMLGridTemplate
+
+**Purpose:** Template for defining a PML-based grid/form UI structure.
+
+**Description:**  
+The PMLGridTemplate is a lightweight template that currently contains core PML grid/form assets:
+
+- **PMLGridTemplate.pmlfrm** - PML form/grid definition
+- **PMLGridTemplate.csproj** - Project file for packaging/build integration
+
+**Use When:**  
+You need a simple starting point for PML form/grid development and plan to build out UI behavior in PML.
+
+**How to Use:**
+
+```powershell
+.\scripts\New-UEAddin.ps1 -AddinName "MyPMLGrid" -Template "PMLGridTemplate"
+```
+
+**Note:** This template is intentionally minimal compared with docked-form templates.
+
 ## Adding New Templates
 
 To add a new template to this directory:
@@ -125,7 +227,7 @@ Examples:
 - `PropertyEditorAddInTemplate` - For add-ins that edit object properties
 - `CustomToolAddInTemplate` - For add-ins that add custom tools
 
-**Note:** The existing `TemplateAddIn` folder follows the original naming convention and serves as the base template. New templates should follow the `[Functionality]AddInTemplate` naming pattern.
+**Note:** Some templates in this repository are specialized (for example `PMLExtensionTemplate` and `PMLGridTemplate`) and intentionally do not end with `AddInTemplate`.
 
 ## Best Practices
 
@@ -133,6 +235,6 @@ When creating a new template:
 - Include a `.sln` (Solution) and `.csproj` (Project) file for Visual Studio compatibility
 - Include all necessary `.uic` (User Interface Customization) files
 - Provide placeholder implementations with comments explaining key extension points
-- Use naming conventions consistent with the TemplateAddIn
+- Use naming conventions consistent with existing templates in this repository
 - Exclude build artifacts (bin/, obj/, .vs/ folders) before committing
 - Include XML documentation comments for public classes and methods
