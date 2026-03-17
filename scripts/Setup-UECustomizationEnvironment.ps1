@@ -6,24 +6,25 @@
     This script creates the necessary directory structure, unpacks UE MSIX files,
     and configures environment variables for AVEVA Unified Engineering add-in development.
 
-.PARAMETER Force
-    Skip cleanup confirmation prompt and automatically clean existing folders. Optional.
+.PARAMETER ReuseEnvironment
+    If specified and environment.json exists, skips unpacking and reuses the existing environment.
+    If environment.json doesn't exist, performs full setup regardless.
 
 .EXAMPLE
     .\Setup-UECustomizationEnvironment.ps1
 
 .EXAMPLE
-    .\Setup-UECustomizationEnvironment.ps1 -Force
+    .\Setup-UECustomizationEnvironment.ps1 -ReuseEnvironment
 
 .EXAMPLE
-    .\Setup-UECustomizationEnvironment.ps1 -Force -Verbose
+    .\Setup-UECustomizationEnvironment.ps1 -Verbose
 
 #>
 
 [CmdletBinding()]
 param (
     [Parameter(Mandatory = $false)]
-    [switch]$Force
+    [switch]$ReuseEnvironment
 )
 
 begin {
@@ -39,32 +40,23 @@ process {
     $pmlLibFolder = Join-Path -Path $CustomizationRootDir -ChildPath "pmllib\"
     $configPath = Join-Path -Path $CustomizationRootDir -ChildPath "environment.json"
 
-    $hasSamples = Test-Path $samplesFolder
-    $hasAddins = Test-Path $addinsFolder
-    $hasPmlLib = Test-Path $pmlLibFolder
-    $hasConfig = Test-Path $configPath
-
-    # Check if environment already exists (explicitly consider environment.json presence)
-    $envExists = $hasSamples -or $hasAddins -or $hasPmlLib -or $hasConfig
-
-    if ($envExists -and -not $Force) {
-        $shouldContinue = Resolve-ExistingEnvironment -ConfigPath $configPath -ScriptsPath $PSScriptRoot
-        if (-not $shouldContinue) {
-            return
+    # Setup based on mode
+    if ($ReuseEnvironment) {
+        Write-Host "Reusing existing environment - will skip time-consuming unpack if possible..." -ForegroundColor Cyan
+        $latestUnpackPath = Invoke-UEUnpack -ReuseExisting
+        
+        if (Test-Path $configPath) {
+            Restore-EnvironmentVariables -ConfigPath $configPath
         }
     }
-    elseif ($envExists -and $Force) {
-        Write-Verbose "Force parameter specified, cleaning up existing environment..."
+    else {
         Invoke-EnvironmentCleanup -ScriptsPath $PSScriptRoot
+        $latestUnpackPath = Invoke-UEUnpack
     }
 
     Initialize-DirectoryStructure -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder
-
-    $latestUnpackPath = Invoke-UEUnpack
-
     Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder -PmlLibFolder $pmlLibFolder -UnpackPath $latestUnpackPath
-
-    Install-UEFiles -UnpackPath $latestUnpackPath -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder
+    Install-UEFiles -UnpackPath $latestUnpackPath -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder -SkipExisting:$ReuseEnvironment
 
     Write-Host "Finished." -ForegroundColor Green
 }

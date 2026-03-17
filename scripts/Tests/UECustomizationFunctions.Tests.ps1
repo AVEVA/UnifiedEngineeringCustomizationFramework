@@ -226,15 +226,6 @@ Describe 'UECustomizationFunctions Module' {
         }
     }
 
-    Context 'Resolve-ExistingEnvironment' {
-        It 'has proper function signature' {
-            $cmd = Get-Command -Name Resolve-ExistingEnvironment
-            $cmd | Should -Not -BeNullOrEmpty
-            $cmd.Parameters.Keys | Should -Contain 'ConfigPath'
-            $cmd.Parameters.Keys | Should -Contain 'ScriptsPath'
-        }
-    }
-
     Context 'Invoke-EnvironmentCleanup' {
         It 'throws if cleanup script does not exist' {
             { Invoke-EnvironmentCleanup -ScriptsPath 'C:\nonexistent\path' } | Should -Throw

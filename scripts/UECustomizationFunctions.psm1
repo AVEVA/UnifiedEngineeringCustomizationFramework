@@ -130,6 +130,13 @@ function Invoke-UEUnpack {
     .DESCRIPTION
         Validates that the UE CLI is available, executes the UE -tool:unpack command,
         and locates the latest unpacked version folder using semantic version sorting.
+        If ReuseExisting is specified, attempts to reuse the UNIFIED_ENGINEERING_REFERENCE_PATH
+        environment variable instead of unpacking.
+
+    .PARAMETER ReuseExisting
+        If specified, attempts to reuse the existing UNIFIED_ENGINEERING_REFERENCE_PATH
+        environment variable instead of running unpack. If the variable doesn't exist
+        or is invalid, falls back to performing a full unpack.
 
     .OUTPUTS
         System.String
@@ -138,11 +145,33 @@ function Invoke-UEUnpack {
     .EXAMPLE
         Invoke-UEUnpack
 
+    .EXAMPLE
+        Invoke-UEUnpack -ReuseExisting
+
     .NOTES
         Requires AVEVA Unified Engineering to be installed and accessible via the UE command.
     #>
     [CmdletBinding()]
-    param ()
+    param (
+        [Parameter(Mandatory = $false)]
+        [switch]$ReuseExisting
+    )
+
+    # If ReuseExisting is specified, try to get the path from environment variable
+    if ($ReuseExisting) {
+        $existingPath = [System.Environment]::GetEnvironmentVariable('UNIFIED_ENGINEERING_REFERENCE_PATH', 'User')
+        if ($existingPath -and (Test-Path -Path $existingPath)) {
+            Write-Host "Reusing existing unpack path from UNIFIED_ENGINEERING_REFERENCE_PATH..." -ForegroundColor Cyan
+            Write-Host "Unpacked folder: $existingPath" -ForegroundColor Green
+            Write-Host "Skipping unpack operation." -ForegroundColor Yellow
+            Write-Output $existingPath
+            return
+        }
+        else {
+            Write-Host "UNIFIED_ENGINEERING_REFERENCE_PATH not found or invalid." -ForegroundColor Yellow
+            Write-Host "Proceeding with full unpack..." -ForegroundColor Cyan
+        }
+    }
 
     Write-Verbose "Checking for UE installation..."
     try {
@@ -394,19 +423,19 @@ function Initialize-DirectoryStructure {
 
     Write-Host "Setting up customization environment..." -ForegroundColor Cyan
     Write-Host "Creating directory at $SamplesFolder..." -ForegroundColor Cyan
-    New-Item -Path $SamplesFolder -ItemType Directory | Out-Null
+    New-Item -Path $SamplesFolder -ItemType Directory -Force | Out-Null
     Write-Host "Creating directory at $AddinsFolder..." -ForegroundColor Cyan
-    New-Item -Path $AddinsFolder -ItemType Directory | Out-Null
+    New-Item -Path $AddinsFolder -ItemType Directory -Force | Out-Null
     
     # Create pmllib directory structure
     $rootDir = Split-Path -Path $SamplesFolder -Parent
     $pmlLibRoot = Join-Path -Path $rootDir -ChildPath "pmllib"
     Write-Host "Creating directory at $pmlLibRoot..." -ForegroundColor Cyan
-    New-Item -Path $pmlLibRoot -ItemType Directory | Out-Null
+    New-Item -Path $pmlLibRoot -ItemType Directory -Force | Out-Null
     Write-Host "Creating PML library subdirectories..." -ForegroundColor Cyan
-    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "forms") -ItemType Directory | Out-Null
-    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "functions") -ItemType Directory | Out-Null
-    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "objects") -ItemType Directory | Out-Null
+    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "forms") -ItemType Directory -Force | Out-Null
+    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "functions") -ItemType Directory -Force | Out-Null
+    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "objects") -ItemType Directory -Force | Out-Null
 }
 
 function Update-SampleCsprojReferences {
@@ -510,8 +539,14 @@ function Install-UEFiles {
     .PARAMETER AddinsFolder
         The destination path for configuration files.
 
+    .PARAMETER SkipExisting
+        If specified, skips extraction and copying if files already exist to preserve customizations.
+
     .EXAMPLE
         Install-UEFiles -UnpackPath "C:\UE\Unpack" -SamplesFolder "C:\samples" -AddinsFolder "C:\addins"
+
+    .EXAMPLE
+        Install-UEFiles -UnpackPath "C:\UE\Unpack" -SamplesFolder "C:\samples" -AddinsFolder "C:\addins" -SkipExisting
     #>
     [CmdletBinding()]
     param (
@@ -522,15 +557,26 @@ function Install-UEFiles {
         [string]$SamplesFolder,
 
         [Parameter(Mandatory = $true)]
-        [string]$AddinsFolder
+        [string]$AddinsFolder,
+
+        [Parameter(Mandatory = $false)]
+        [switch]$SkipExisting
     )
 
     Write-Host "Locating required files in unpacked content..." -ForegroundColor Cyan
     $samplesZip = Find-RequiredFile -RootPath $UnpackPath -FileName "samples.zip"
 
-    Write-Host "Extracting samples to $SamplesFolder..." -ForegroundColor Cyan
-    Expand-Archive -Path $samplesZip -DestinationPath $SamplesFolder -Force
-    Write-Verbose "Samples extracted successfully."
+    # Check if samples folder already has content
+    $samplesExist = (Test-Path $SamplesFolder) -and ((Get-ChildItem -Path $SamplesFolder -ErrorAction SilentlyContinue).Count -gt 0)
+    
+    if ($SkipExisting -and $samplesExist) {
+        Write-Host "Samples folder already contains files. Skipping extraction to preserve existing content." -ForegroundColor Yellow
+    }
+    else {
+        Write-Host "Extracting samples to $SamplesFolder..." -ForegroundColor Cyan
+        Expand-Archive -Path $samplesZip -DestinationPath $SamplesFolder -Force
+        Write-Verbose "Samples extracted successfully."
+    }
 
     Update-SampleCsprojReferences -SamplesFolder $SamplesFolder
 
@@ -546,12 +592,26 @@ function Install-UEFiles {
         Write-Warning "No configuration files matching *Addins.xml or *Customization.xml found in $UnpackPath"
     }
     else {
+        $copiedCount = 0
+        $skippedCount = 0
         foreach ($configFile in $allConfigFiles) {
             $destination = Join-Path -Path $AddinsFolder -ChildPath $configFile.Name
-            Copy-Item -Path $configFile.FullName -Destination $destination -Force
-            Write-Verbose "Copied: $($configFile.Name)"
+            if ($SkipExisting -and (Test-Path $destination)) {
+                Write-Verbose "Skipped (already exists): $($configFile.Name)"
+                $skippedCount++
+            }
+            else {
+                Copy-Item -Path $configFile.FullName -Destination $destination -Force
+                Write-Verbose "Copied: $($configFile.Name)"
+                $copiedCount++
+            }
         }
-        Write-Host "Copied $($allConfigFiles.Count) configuration file(s) successfully." -ForegroundColor Green
+        if ($copiedCount -gt 0) {
+            Write-Host "Copied $copiedCount configuration file(s) successfully." -ForegroundColor Green
+        }
+        if ($skippedCount -gt 0) {
+            Write-Host "Skipped $skippedCount existing configuration file(s) to preserve customizations." -ForegroundColor Yellow
+        }
     }
 }
 
@@ -636,70 +696,6 @@ function Invoke-EnvironmentCleanup {
     & $cleanupScriptPath -Force
 }
 
-function Resolve-ExistingEnvironment {
-    <#
-    .SYNOPSIS
-        Handles existing environment detection and user choice.
-
-    .DESCRIPTION
-        Detects if the customization environment already exists and prompts the user
-        to either re-establish (restore variables) or perform a full setup (clean and rebuild).
-        Returns $true if setup should continue, $false if already completed.
-
-    .PARAMETER ConfigPath
-        The path to the environment.json configuration file.
-
-    .PARAMETER ScriptsPath
-        The path to the scripts directory.
-
-    .OUTPUTS
-        System.Boolean
-        Returns $true if full setup should proceed, $false if re-establishment was chosen.
-
-    .EXAMPLE
-        if (Resolve-ExistingEnvironment -ConfigPath "C:\config\environment.json" -ScriptsPath "C:\scripts") {
-            # Continue with full setup
-        }
-    #>
-    [CmdletBinding()]
-    param (
-        [Parameter(Mandatory = $true)]
-        [string]$ConfigPath,
-
-        [Parameter(Mandatory = $true)]
-        [string]$ScriptsPath
-    )
-
-    Write-Host "Existing customization environment detected." -ForegroundColor Yellow
-    Write-Host ""
-    Write-Host "Options:"
-    Write-Host "  1) Re-establish environment (restore variables from existing configuration)"
-    Write-Host "  2) Full setup (clean and rebuild everything)"
-    Write-Host ""
-    $choice = Read-Host "Select option (1 or 2)"
-
-    if ($choice -eq "1") {
-        Restore-EnvironmentVariables -ConfigPath $ConfigPath
-        Write-Host "Finished." -ForegroundColor Green
-        Write-Output $false
-    }
-    elseif ($choice -eq "2") {
-        Write-Host "Proceeding with full setup..." -ForegroundColor Cyan
-        Invoke-EnvironmentCleanup -ScriptsPath $ScriptsPath
-        Write-Output $true
-    }
-    else {
-        $exception = [System.ArgumentException]::new("Invalid option '$choice'. Please select 1 or 2.")
-        $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-            $exception,
-            'InvalidOption',
-            [System.Management.Automation.ErrorCategory]::InvalidArgument,
-            $choice
-        )
-        $PSCmdlet.ThrowTerminatingError($errorRecord)
-    }
-}
-
         function Clear-UECustomizationEnvironment {
             <#
             .SYNOPSIS
@@ -740,34 +736,9 @@ function Resolve-ExistingEnvironment {
                 return
             }
 
-            $foldersToDelete = @()
-            $deleteConfig = $false
-            foreach ($folder in $existingFolders) {
-                if ($Force) {
-                    $foldersToDelete += $folder
-                    continue
-                }
-
-                $folderName = Split-Path -Path $folder -Leaf
-                $prompt = "Delete folder '$folderName' at '$folder'? (y/n)"
-                $response = Read-Host $prompt
-                if ($response -eq 'y' -or $response -eq 'Y') {
-                    $foldersToDelete += $folder
-                }
-            }
-
-            if ($configExists) {
-                if ($Force) {
-                    $deleteConfig = $true
-                }
-                else {
-                    $prompt = "Delete environment configuration file at '$configPath'? (y/n)"
-                    $response = Read-Host $prompt
-                    if ($response -eq 'y' -or $response -eq 'Y') {
-                        $deleteConfig = $true
-                    }
-                }
-            }
+            # Delete all existing folders and config
+            $foldersToDelete = $existingFolders
+            $deleteConfig = $configExists
 
             if ($foldersToDelete.Count -eq 0 -and -not $deleteConfig) {
                 Write-Host "No folders selected for deletion. Cleanup cancelled." -ForegroundColor Yellow
@@ -941,45 +912,6 @@ function Resolve-ExistingEnvironment {
                 $PSCmdlet.ThrowTerminatingError($errorRecord)
             }
 
-            if ([string]::IsNullOrWhiteSpace($Module)) {
-                Write-Host "Available modules:" -ForegroundColor Cyan
-                Write-Host "1. Model"
-                Write-Host "2. Engineering"
-                Write-Host "3. EngineeringConfiguration"
-                Write-Host "4. Isodraft"
-                Write-Host "5. Draw"
-                Write-Host "6. Paragon"
-                Write-Host "7. Spooler"
-                Write-Host "8. Monitor"
-
-                $selection = Read-Host "Select a module (enter number)"
-
-                $moduleMap = @{
-                    '1' = 'Model'
-                    '2' = 'Engineering'
-                    '3' = 'EngineeringConfiguration'
-                    '4' = 'Isodraft'
-                    '5' = 'Draw'
-                    '6' = 'Paragon'
-                    '7' = 'Spooler'
-                    '8' = 'Monitor'
-                }
-
-                if (-not $moduleMap.ContainsKey($selection)) {
-                    $exception = [System.ArgumentException]::new("Invalid selection. Please select a number between 1 and 8.")
-                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                        $exception,
-                        'InvalidModuleSelection',
-                        [System.Management.Automation.ErrorCategory]::InvalidArgument,
-                        $selection
-                    )
-                    $PSCmdlet.ThrowTerminatingError($errorRecord)
-                }
-
-                $Module = $moduleMap[$selection]
-                Write-Host "Selected module: $Module" -ForegroundColor Green
-            }
-
             $moduleFileMap = @{
                 'Model' = 'Design'
                 'Engineering' = 'Tags'
@@ -1079,39 +1011,7 @@ function Resolve-ExistingEnvironment {
             $CustomizationRootDir = if ([string]::IsNullOrWhiteSpace($CustomizationRootDirOverride)) { Split-Path -Path $PSScriptRoot -Parent } else { $CustomizationRootDirOverride }
             Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
 
-            Write-Host "Selecting template..." -ForegroundColor Cyan
-            $templatesDir = Join-Path -Path $CustomizationRootDir -ChildPath "templates"
-
-            # If template not specified, prompt user to select
-            if ([string]::IsNullOrWhiteSpace($Template)) {
-                $availableTemplates = @(Get-ChildItem -Path $templatesDir -Directory -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Name)
-                if ($availableTemplates.Count -eq 0) {
-                    $exception = [System.IO.DirectoryNotFoundException]::new("No templates found in: $templatesDir")
-                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                        $exception,
-                        'NoTemplatesAvailable',
-                        [System.Management.Automation.ErrorCategory]::ObjectNotFound,
-                        $templatesDir
-                    )
-                    $PSCmdlet.ThrowTerminatingError($errorRecord)
-                }
-
-                Write-Host "Available templates:" -ForegroundColor Cyan
-                for ($i = 0; $i -lt $availableTemplates.Count; $i++) { Write-Host "$($i + 1). $($availableTemplates[$i])" }
-                $selection = Read-Host "Select a template (enter number)"
-                if (-not [int]::TryParse($selection, [ref]$null) -or $selection -lt 1 -or $selection -gt $availableTemplates.Count) {
-                    $exception = [System.ArgumentException]::new("Invalid selection. Please select a number between 1 and $($availableTemplates.Count).")
-                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                        $exception,
-                        'InvalidTemplateSelection',
-                        [System.Management.Automation.ErrorCategory]::InvalidArgument,
-                        $selection
-                    )
-                    $PSCmdlet.ThrowTerminatingError($errorRecord)
-                }
-                $Template = $availableTemplates[$selection - 1]
-                Write-Host "Selected template: $Template" -ForegroundColor Green
-            }
+            Write-Host "Using template: $Template" -ForegroundColor Cyan
 
             $copyResult = Copy-UEAddinTemplate -AddinName $AddinName -Template $Template -CustomizationRootDir $CustomizationRootDir
             Update-UEAddinUICEntries -AddinName $AddinName -CustomizationRootDir $CustomizationRootDir -HasUicFile $copyResult.HasUicFile -Module $Module
@@ -1197,14 +1097,6 @@ function Resolve-ExistingEnvironment {
                 Write-Warning "Addins folder not found at: $addinsFolder"
             }
 
-            if (-not $Force) {
-                $response = Read-Host "Are you sure you want to remove add-in '$AddinName'? (y/n)"
-                if ($response -ne 'y' -and $response -ne 'Y') {
-                    Write-Host "Remove cancelled." -ForegroundColor Yellow
-                    return
-                }
-            }
-
             if (Test-Path -Path $addinsFolder) {
                 # Remove from all *Addins.xml files
                 $addinsXmlFiles = Get-ChildItem -Path $addinsFolder -Filter "*Addins.xml" -File -ErrorAction SilentlyContinue
@@ -1271,4 +1163,4 @@ function Resolve-ExistingEnvironment {
             Write-Host "Add-in '$AddinName' removed successfully." -ForegroundColor Green
         }
 
-        Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentVariableUserAndSession, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Resolve-ExistingEnvironment, Clear-UECustomizationEnvironment, New-UEAddin, Remove-UEAddin, Update-SampleCsprojReferences
+        Export-ModuleMember -Function Get-VersionParts, Find-RequiredFile, Invoke-UEUnpack, Restore-EnvironmentVariables, Set-EnvironmentVariableUserAndSession, Set-EnvironmentConfiguration, Initialize-DirectoryStructure, Install-UEFiles, Invoke-AddinCreation, Invoke-EnvironmentCleanup, Clear-UECustomizationEnvironment, New-UEAddin, Remove-UEAddin, Update-SampleCsprojReferences
