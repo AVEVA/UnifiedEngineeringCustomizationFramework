@@ -34,10 +34,11 @@ param (
     [Parameter(Mandatory = $true)]
     [string]$AddinName,
 
-    [Parameter(Mandatory = $false)]
+    [Parameter(Mandatory = $true)]
     [string]$Template,
 
-    [Parameter(Mandatory = $false)]
+    [Parameter(Mandatory = $true)]
+    [ValidateSet('Model', 'Engineering', 'EngineeringConfiguration', 'Isodraft', 'Draw', 'Paragon', 'Spooler', 'Monitor')]
     [string]$Module
 )
 

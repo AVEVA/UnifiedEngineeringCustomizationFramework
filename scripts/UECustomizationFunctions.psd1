@@ -18,7 +18,6 @@
         'Update-SampleCsprojReferences',
         'Invoke-AddinCreation',
         'Invoke-EnvironmentCleanup',
-        'Resolve-ExistingEnvironment',
         'Clear-UECustomizationEnvironment',
         'New-UEAddin',
         'Remove-UEAddin'
