@@ -60,7 +60,6 @@
   <PropertyGroup Condition="!Exists('$(VIEW_ROOT)')">
     <OutputPath>bin\$(Configuration)</OutputPath>
     <OutDir>bin\$(Configuration)</OutDir>
-    <GenerateResourceUsePreserializedResources>true</GenerateResourceUsePreserializedResources>
     <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
     <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
   </PropertyGroup>
@@ -78,9 +77,6 @@
     <Reference Include="System.Data" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Windows.Forms" />
-    <Reference Include="System.Resources.Extensions">
-      <HintPath>$(USERPROFILE)\.nuget\packages\system.resources.extensions\9.0.0\lib\net462\System.Resources.Extensions.dll</HintPath>
-    </Reference>
     <Reference Include="System.Xml" />
   </ItemGroup>
   <ItemGroup>
