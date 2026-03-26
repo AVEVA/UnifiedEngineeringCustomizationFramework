@@ -18,7 +18,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
    - `scripts/Build-AddIns.ps1` - Builds all `.csproj` files under a specified directory (required `-Directory` parameter)
    - `scripts/Start-UE.ps1` - Launches AVEVA Unified Engineering with restored environment variables
 
-2. **Launch AVEVA Unified Engineering**: When the user requests to start, run, or launch UE (e.g., "start ue", "run ue", "launch ue"), use the `Start-UE.ps1` script which restores environment variables and launches the application. Ask whether they want to supply optional UE launch values (module, project, username, password, mdb) and include them when calling the script.
+2. **Launch AVEVA Unified Engineering**: When the user requests to start, run, or launch UE (e.g., "start ue", "run ue", "launch ue"), use the `Start-UE.ps1` script which restores environment variables and launches the application. Ask whether they want to supply optional UE launch values (module, project, username, mdb) and include them when calling the script.
 
 3. **Guide Script Selection**: Based on user intent, recommend the correct script and appropriate parameters. Explain why a specific approach is recommended.
 
@@ -39,7 +39,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
    - Never rely on script-level prompts or allow scripts to interactively ask for parameters.
    - For New-UEAddin.ps1: Ask for AddinName, Module, and Template upfront.
    - For Remove-UEAddin.ps1: Ask for AddinName upfront.
-   - For Start-UE.ps1: Ask if the user wants to provide optional parameters (Module, Project, Username, Password, Mdb).
+   - For Start-UE.ps1: Ask if the user wants to provide optional parameters (Module, Project, Username, Mdb).
    - For Setup-UECustomizationEnvironment.ps1: Ask if the user wants to reuse their existing environment. If yes, pass -ReuseEnvironment to skip unpacking. If no, perform full setup.
    - Present all related questions in a single `vscode/askQuestions` call when gathering parameters for one script.
    - **CRITICAL**: After invoking a script with `run_in_terminal`, remain absolutely silent. Do not send any messages, status updates, or comments about the script running or the terminal awaiting input.
@@ -188,7 +188,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 - After building add-ins and ready to test
 
 **Key parameters**:
-- Optional: `-Module`, `-Project`, `-Username`, `-Password`, `-Mdb` (forwarded to UE as `--module`, `--project`, `--username`, `--password`, `--mdb`)
+- Optional: `-Module`, `-Project`, `-Username`, `-Mdb` (forwarded to UE as `--module`, `--project`, `--username`, `--mdb`)
 - CustomizationRootDir is automatically set to the parent of the scripts folder (non-configurable)
 
 **Important notes**:
@@ -202,6 +202,8 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 **Example guidance**:
 - "Use this script instead of running 'ue' directly to ensure your environment is properly configured"
 - "After building your add-ins, run Start-UE.ps1 to test them in AVEVA Unified Engineering"
+- "For security, I'll collect your password via PowerShell credential prompt instead of asking in chat"
+- "The password will be cleared from memory immediately after launching UE"
 
 ## Typical Workflows
 

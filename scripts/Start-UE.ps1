@@ -17,8 +17,8 @@
     Launches UE with verbose output showing environment restoration details.
 
 .EXAMPLE
-    .\Start-UE.ps1 -Module Engineering -Project MyProject -Username user1 -Password pass123 -Mdb MyMdb
-    Launches UE with the supplied module, project, username, password, and mdb values forwarded to the UE executable.
+    .\Start-UE.ps1 -Module Engineering -Project MyProject -Username user1 -Mdb MyMdb
+    Launches UE with the supplied module, project, username, and mdb values. Prompts securely for password.
 
 .NOTES
     Requires that Setup-UECustomizationEnvironment.ps1 has been run previously
@@ -39,10 +39,6 @@ param(
     [Parameter()]
     [Alias('user','u')]
     [string] $Username,
-
-    [Parameter()]
-    [Alias('pass','pw')]
-    [string] $Password,
 
     [Parameter()]
     [Alias('m')]
@@ -87,6 +83,23 @@ process {
         exit 1
     }
     
+    # Prompt for password securely if username is provided
+    $Password = $null
+    if ($Username) {
+        Write-Host "Username specified. Please enter password:" -ForegroundColor Cyan
+        $securePassword = Read-Host -AsSecureString
+        
+        # Convert SecureString to plain text for UE command line
+        $BSTR = [System.Runtime.InteropServices.Marshal]::SecureStringToBSTR($securePassword)
+        try {
+            $Password = [System.Runtime.InteropServices.Marshal]::PtrToStringAuto($BSTR)
+        }
+        finally {
+            # Clear the BSTR from memory immediately
+            [System.Runtime.InteropServices.Marshal]::ZeroFreeBSTR($BSTR)
+        }
+    }
+    
     # Build optional UE launch arguments
     $ueArgs = @()
     if ($Module) { $ueArgs += "--module:$Module" }
@@ -96,16 +109,45 @@ process {
     if ($Mdb) { $ueArgs += "--mdb:$Mdb" }
 
     if ($ueArgs.Count -gt 0) {
-        Write-Verbose "UE launch arguments: $($ueArgs -join ' ')"
+        # Mask password in verbose output
+        $safeArgs = $ueArgs | ForEach-Object {
+            if ($_ -like '--password:*') { '--password:***' } else { $_ }
+        }
+        Write-Verbose "UE launch arguments: $($safeArgs -join ' ')"
     }
     
     # Launch UE
     Write-Host "`nLaunching AVEVA Unified Engineering..." -ForegroundColor Cyan
-    & ue @ueArgs
     
-    if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
-        Write-Warning "UE exited with code $LASTEXITCODE"
-        exit $LASTEXITCODE
+    try {
+        & ue @ueArgs
+        
+        if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) {
+            Write-Warning "UE exited with code $LASTEXITCODE"
+            exit $LASTEXITCODE
+        }
+    }
+    finally {
+        # CRITICAL: Clear sensitive data from memory immediately
+        if ($Password) {
+            # Clear the password variable
+            $Password = $null
+            
+            # Clear the ueArgs array (contains password)
+            if ($ueArgs) {
+                for ($i = 0; $i -lt $ueArgs.Count; $i++) {
+                    if ($ueArgs[$i] -like '--password:*') {
+                        $ueArgs[$i] = $null
+                    }
+                }
+                $ueArgs = $null
+            }
+            
+            # Force garbage collection to clear memory
+            [GC]::Collect()
+            [GC]::WaitForPendingFinalizers()
+            [GC]::Collect()
+        }
     }
     
     exit 0
