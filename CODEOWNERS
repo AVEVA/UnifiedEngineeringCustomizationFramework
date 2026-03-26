@@ -8,22 +8,22 @@
 
 # Default owner for everything in the repo
 # This is the fallback if no specific rule matches
-* stuart.smith@aveva.com
+* stuart.smith@aveva.com david.nolan@aveva.com
 
 # PowerShell scripts and modules
-/scripts/ stuart.smith@aveva.com
+/scripts/ stuart.smith@aveva.com david.nolan@aveva.com
 
 # Templates for add-in generation
-/templates/ stuart.smith@aveva.com
+/templates/ stuart.smith@aveva.com david.nolan@aveva.com
 
 # Example projects
-/Examples/ stuart.smith@aveva.com
+/Examples/ stuart.smith@aveva.com david.nolan@aveva.com
 
 # PML library structure
-/pmllib/ stuart.smith@aveva.com
+/pmllib/ stuart.smith@aveva.com david.nolan@aveva.com
 
 # GitHub workflows and automation
-/.github/ stuart.smith@aveva.com
+/.github/ stuart.smith@aveva.com david.nolan@aveva.com
 
 # Documentation
-*.md stuart.smith@aveva.com
+*.md stuart.smith@aveva.com david.nolan@aveva.com
