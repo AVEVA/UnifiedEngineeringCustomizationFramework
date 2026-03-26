@@ -665,7 +665,7 @@ function Invoke-EnvironmentCleanup {
         Invokes the Clear-UECustomizationEnvironment script.
 
     .DESCRIPTION
-        Validates that the cleanup script exists and executes it with the Force parameter.
+        Validates that the cleanup script exists and executes it.
 
     .PARAMETER ScriptsPath
         The path to the scripts directory containing Clear-UECustomizationEnvironment.ps1.
@@ -693,7 +693,7 @@ function Invoke-EnvironmentCleanup {
     }
 
     Write-Verbose "Invoking cleanup script: $cleanupScriptPath"
-    & $cleanupScriptPath -Force
+    & $cleanupScriptPath
 }
 
         function Clear-UECustomizationEnvironment {
@@ -704,19 +704,13 @@ function Invoke-EnvironmentCleanup {
             .DESCRIPTION
                 Deletes the samples, addins, and pmllib folders. The source folder containing
                 custom add-in projects is preserved; use Remove-UEAddin to delete
-                individual add-ins. Prompts unless -Force is provided.
-
-            .PARAMETER Force
-                If specified, deletes without confirmation.
+                individual add-ins.
 
             .OUTPUTS
                 System.Void
             #>
             [CmdletBinding()]
-            param (
-                [Parameter(Mandatory = $false)]
-                [switch]$Force
-            )
+            param ()
 
             $CustomizationRootDir = Split-Path -Path $PSScriptRoot -Parent
             Write-Host "Cleaning customization environment..." -ForegroundColor Cyan
@@ -749,7 +743,16 @@ function Invoke-EnvironmentCleanup {
                 Write-Host "Deleting folders..." -ForegroundColor Yellow
                 foreach ($folder in $foldersToDelete) {
                     try {
-                        Remove-Item -Path $folder -Recurse -Force
+                        # Validate path is within expected customization directory (Security check)
+                        $resolvedFolder = [System.IO.Path]::GetFullPath($folder)
+                        $resolvedRoot = [System.IO.Path]::GetFullPath($CustomizationRootDir)
+                        
+                        if (-not $resolvedFolder.StartsWith($resolvedRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
+                            Write-Warning "Security: Skipping deletion of path outside customization directory: $folder"
+                            continue
+                        }
+
+                        Remove-Item -Path $folder -Recurse -Force -ErrorAction Stop
                         Write-Host "  Deleted: $folder" -ForegroundColor Green
                     }
                     catch {
@@ -815,10 +818,43 @@ function Invoke-EnvironmentCleanup {
         function Copy-UEAddinTemplate {
             [CmdletBinding()]
             param (
-                [Parameter(Mandatory = $true)] [string]$AddinName,
-                [Parameter(Mandatory = $true)] [string]$Template,
-                [Parameter(Mandatory = $true)] [string]$CustomizationRootDir
+                [Parameter(Mandatory = $true)]
+                [ValidateNotNullOrEmpty()]
+                [ValidatePattern('^[a-zA-Z][a-zA-Z0-9_]*$', ErrorMessage = "AddinName must start with a letter and contain only alphanumeric characters and underscores.")]
+                [string]$AddinName,
+                
+                [Parameter(Mandatory = $true)]
+                [string]$Template,
+                
+                [Parameter(Mandatory = $true)]
+                [string]$CustomizationRootDir
             )
+
+            # Additional path traversal validation (defense in depth)
+            if ($AddinName -match '\.\.|[/\\:]') {
+                $exception = [System.ArgumentException]::new(
+                    "Invalid add-in name. Path traversal sequences detected. Only alphanumeric characters and underscores are allowed.",
+                    "AddinName")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'InvalidAddinName',
+                    [System.Management.Automation.ErrorCategory]::InvalidArgument,
+                    $AddinName
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            # Validate base directories exist
+            if (-not (Test-Path -Path $CustomizationRootDir -PathType Container)) {
+                $exception = [System.IO.DirectoryNotFoundException]::new("Customization root directory not found: $CustomizationRootDir")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'CustomizationRootMissing',
+                    [System.Management.Automation.ErrorCategory]::ObjectNotFound,
+                    $CustomizationRootDir
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
 
             $templatesDir = Join-Path -Path $CustomizationRootDir -ChildPath "templates"
             $sourceTemplateDir = Join-Path -Path $templatesDir -ChildPath $Template
@@ -845,12 +881,47 @@ function Invoke-EnvironmentCleanup {
                 $PSCmdlet.ThrowTerminatingError($errorRecord)
             }
 
+            # Construct and validate target path (Path Traversal Protection)
+            $sourceDir = Join-Path -Path $CustomizationRootDir -ChildPath "source"
+            $targetAddinDir = Join-Path -Path $sourceDir -ChildPath $AddinName
+
+            # Ensure target directory is within source directory
+            $resolvedTarget = [System.IO.Path]::GetFullPath($targetAddinDir)
+            $resolvedSource = [System.IO.Path]::GetFullPath($sourceDir)
+
+            if (-not $resolvedTarget.StartsWith($resolvedSource, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $exception = [System.Security.SecurityException]::new(
+                    "Path traversal detected. Target directory must be within the source folder.")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'PathTraversalDetected',
+                    [System.Management.Automation.ErrorCategory]::SecurityError,
+                    $targetAddinDir
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
+            # Check if directory already exists
+            if (Test-Path -Path $targetAddinDir) {
+                $exception = [System.IO.IOException]::new(
+                    "Add-in directory already exists: $targetAddinDir. Use Remove-UEAddin to remove it first.")
+                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                    $exception,
+                    'AddinAlreadyExists',
+                    [System.Management.Automation.ErrorCategory]::ResourceExists,
+                    $targetAddinDir
+                )
+                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            }
+
             # Detect UIC presence before copying
             $templateUicFiles = Get-ChildItem -Path $sourceTemplateDir -Filter "*.uic" -File -ErrorAction SilentlyContinue
             $hasUicFile = $templateUicFiles.Count -gt 0
 
             Write-Host "Copying template and renaming to '$AddinName'..." -ForegroundColor Cyan
-            $targetAddinDir = Join-Path -Path $CustomizationRootDir -ChildPath "source/$AddinName"
+            
+            # Target directory was already validated above for path traversal
+            # $targetAddinDir is now safe to use
 
             $excludeDirs = @('bin', 'obj', '.vs', 'logs', 'log')
             $excludeFiles = @('*.user', '*.suo', '*.rsuser', '*.userprefs', '*.pdb', '*.ipdb', '*.iobj', '*.obj', '*.pch', '*.log', '*.tlog', '*.tmp', '*.cache', '*.ilk')
@@ -973,10 +1044,6 @@ function Invoke-EnvironmentCleanup {
             .PARAMETER Module
                 The module to create the add-in for. Valid values are: Model, Engineering, EngineeringConfiguration,
                 Isodraft, Draw, Paragon, Spooler, or Monitor. If not provided, the user will be prompted.
-
-
-            .PARAMETER Force
-                If set, skips confirmations where applicable.
             #>
             [CmdletBinding()]
             param (
@@ -991,10 +1058,7 @@ function Invoke-EnvironmentCleanup {
 
 
                 [Parameter(Mandatory = $false)]
-                [string]$CustomizationRootDirOverride,
-
-                [Parameter(Mandatory = $false)]
-                [switch]$Force
+                [string]$CustomizationRootDirOverride
             )
 
             if ($AddinName -notmatch '^[A-Za-z]+$') {
@@ -1064,17 +1128,11 @@ function Invoke-EnvironmentCleanup {
 
             .PARAMETER AddinName
                 The add-in name to remove.
-
-            .PARAMETER Force
-                Skip confirmation.
             #>
             [CmdletBinding()]
             param (
                 [Parameter(Mandatory = $true)]
-                [string]$AddinName,
-
-                [Parameter(Mandatory = $false)]
-                [switch]$Force
+                [string]$AddinName
             )
 
             if ($AddinName -notmatch '^[A-Za-z]+$') {

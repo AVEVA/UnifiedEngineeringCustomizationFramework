@@ -1,4 +1,9 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Security;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Aveva.ApplicationFramework;
@@ -14,6 +19,19 @@ namespace WebpageAddInTemplate
         private WebView2 webView;
         private Label lblUrl;
         private bool _isInitialized = false;
+
+        /// <summary>
+        /// Allowlist of permitted domains for navigation (SSRF protection).
+        /// Add your trusted domains here.
+        /// </summary>
+        private static readonly HashSet<string> AllowedDomains = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "www.aveva.com",
+            "aveva.com",
+            "docs.aveva.com",
+            "community.aveva.com"
+            // Add additional trusted domains as needed
+        };
 
         /// <summary>
         /// The dependency resolver.
@@ -38,6 +56,18 @@ namespace WebpageAddInTemplate
             {
                 await webView.EnsureCoreWebView2Async(null);
                 _isInitialized = true;
+                
+                // Configure security settings
+                if (webView.CoreWebView2 != null)
+                {
+                    // Disable developer tools in production (comment out for development)
+                    // webView.CoreWebView2.Settings.AreDevToolsEnabled = false;
+                    
+                    // Configure default security settings
+                    webView.CoreWebView2.Settings.AreDefaultContextMenusEnabled = true;
+                    webView.CoreWebView2.Settings.IsStatusBarEnabled = true;
+                    webView.CoreWebView2.Settings.IsZoomControlEnabled = true;
+                }
                 
                 // Load the default URL after initialization
                 LoadUrl(txtUrl.Text);
@@ -128,7 +158,7 @@ namespace WebpageAddInTemplate
             }
         }
 
-        private void LoadUrl(string url)
+        private async void LoadUrl(string url)
         {
             try
             {
@@ -141,26 +171,97 @@ namespace WebpageAddInTemplate
 
                 if (string.IsNullOrWhiteSpace(url))
                 {
-                    MessageBox.Show("Please enter a valid URL.", "Invalid URL", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show("Please enter a valid URL.", "Invalid URL", 
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
 
-                // Ensure the URL has a protocol
-                if (!url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) && 
-                    !url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+                // Validate URL format
+                if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri))
                 {
+                    // Try adding https:// if no scheme is present
+                    if (!Uri.TryCreate("https://" + url, UriKind.Absolute, out uri))
+                    {
+                        MessageBox.Show("Invalid URL format. Please enter a valid URL.", "Invalid URL", 
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
                     url = "https://" + url;
                     txtUrl.Text = url;
+                }
+
+                // Enforce HTTPS only (SSRF Protection)
+                if (uri.Scheme != Uri.UriSchemeHttps)
+                {
+                    MessageBox.Show("Only HTTPS URLs are allowed for security reasons.", "Security Policy", 
+                        MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                // Check against allowlist
+                if (!AllowedDomains.Contains(uri.Host))
+                {
+                    var result = MessageBox.Show(
+                        $"The domain '{uri.Host}' is not in the trusted list.\n\n" +
+                        $"Allowed domains:\n{string.Join("\n", AllowedDomains.OrderBy(d => d))}\n\n" +
+                        $"Do you want to navigate to this untrusted domain anyway?",
+                        "Untrusted Domain",
+                        MessageBoxButtons.YesNo,
+                        MessageBoxIcon.Warning);
+
+                    if (result != DialogResult.Yes)
+                    {
+                        return;
+                    }
+                }
+
+                // Block private IP ranges (SSRF Protection)
+                try
+                {
+                    IPAddress[] ipAddresses = await Dns.GetHostAddressesAsync(uri.Host);
+                    foreach (var ip in ipAddresses)
+                    {
+                        if (IsPrivateIP(ip))
+                        {
+                            MessageBox.Show(
+                                "Access to private IP ranges is forbidden for security reasons.",
+                                "Security Policy",
+                                MessageBoxButtons.OK,
+                                MessageBoxIcon.Error);
+                            return;
+                        }
+                    }
+                }
+                catch (SocketException)
+                {
+                    MessageBox.Show($"Unable to resolve host '{uri.Host}'. Please check the URL and try again.", 
+                        "DNS Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
                 }
 
                 btnLoad.Enabled = false;
                 btnLoad.Text = "Loading...";
 
-                webView.Source = new Uri(url);
+                webView.Source = uri;
+            }
+            catch (ArgumentException ex)
+            {
+                MessageBox.Show($"Invalid URL: {ex.Message}", "Invalid Input", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnLoad.Text = "Load";
+                btnLoad.Enabled = true;
+            }
+            catch (SecurityException ex)
+            {
+                MessageBox.Show($"Security Error: {ex.Message}", "Access Denied", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnLoad.Text = "Load";
+                btnLoad.Enabled = true;
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error navigating to URL: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Error navigating to URL: {ex.Message}", "Error", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
                 btnLoad.Text = "Load";
                 btnLoad.Enabled = true;
             }
@@ -210,6 +311,34 @@ namespace WebpageAddInTemplate
                 btnLoad.Enabled = true;
                 btnLoad.Text = "Load";
             }
+        }
+
+        /// <summary>
+        /// Checks if an IP address is in a private range (SSRF Protection).
+        /// </summary>
+        /// <param name="ip">The IP address to check.</param>
+        /// <returns>True if the IP is private, false otherwise.</returns>
+        private static bool IsPrivateIP(IPAddress ip)
+        {
+            if (ip.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                // Block IPv6 loopback and private addresses
+                return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || IPAddress.IsLoopback(ip);
+            }
+
+            byte[] bytes = ip.GetAddressBytes();
+
+            // Check for private IPv4 ranges:
+            // 10.0.0.0/8
+            // 127.0.0.0/8 (loopback)
+            // 172.16.0.0/12
+            // 192.168.0.0/16
+            // 169.254.0.0/16 (link-local)
+            return bytes[0] == 10 ||
+                   bytes[0] == 127 ||
+                   (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+                   (bytes[0] == 192 && bytes[1] == 168) ||
+                   (bytes[0] == 169 && bytes[1] == 254);
         }
 
         protected override void Dispose(bool disposing)

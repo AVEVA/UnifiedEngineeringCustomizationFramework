@@ -12,9 +12,6 @@
     The name of the add-in to remove.
     Example: "MyCustomAddin"
 
-.PARAMETER Force
-    If specified, removes the add-in without prompting for confirmation.
-
 .EXAMPLE
     .\Remove-UEAddin.ps1 -AddinName "MyCustomAddin"
 
@@ -23,10 +20,7 @@
 [CmdletBinding()]
 param (
     [Parameter(Mandatory = $true)]
-    [string]$AddinName,
-
-    [Parameter(Mandatory = $false)]
-    [switch]$Force
+    [string]$AddinName
 )
 
 begin {
@@ -36,7 +30,7 @@ begin {
 }
 
 process {
-    Remove-UEAddin -AddinName $AddinName -Force:$Force
+    Remove-UEAddin -AddinName $AddinName
 }
 
 end {
