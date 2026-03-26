@@ -9,6 +9,7 @@ Current template folders in this repository:
 - DockedFormAddInTemplate
 - AttributeBrowserAddInTemplate
 - WebEndpointAddInTemplate
+- WebpageAddInTemplate
 - FlexibleExplorerAddInTemplate
 - NetGridAddInTemplate
 - PMLExtensionTemplate
@@ -108,6 +109,54 @@ Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
 ```powershell
 .\scripts\New-UEAddin.ps1 -AddinName "MyApiConnector" -Template "WebEndpointAddInTemplate"
 ```
+
+### WebpageAddInTemplate
+
+**Purpose:** Template for creating web page viewer add-ins with embedded Microsoft Edge WebView2 control for displaying web content in a docked window.
+
+**Description:**  
+The WebpageAddInTemplate provides a modern web browser experience within AVEVA Unified Engineering using the Microsoft Edge WebView2 control. It includes:
+
+- **WebpageAddInTemplate.cs** - Main add-in class implementing the add-in interface
+- **ShowWebpageAddInTemplateCommand.cs** - Command handler for showing/hiding the web viewer window
+- **WebpageAddInTemplateControl.cs** - Windows Forms UserControl with WebView2 browser control
+- **WebpageAddInTemplateControl.resx** - UI resource file for the control
+- **WebpageAddInTemplate.uic** - User Interface Customization file defining the ribbon button
+- **WebpageAddInTemplate.csproj** - C# project file with WebView2 references
+- **WebpageAddInTemplate.sln** - Visual Studio solution file
+
+**Features:**
+- Pre-configured to load https://www.aveva.com/en/about/news/press-releases/ by default
+- URL text box for entering custom web addresses
+- "Load" button to navigate to user-specified URLs
+- Enter key support in URL box for quick navigation
+- Automatic HTTPS protocol addition if not specified
+- Modern Microsoft Edge rendering engine (Chromium-based)
+- Full modern web standards support (HTML5, CSS3, JavaScript ES6+)
+- Loading indicators during page navigation
+- Thread-safe UI updates for navigation events
+
+**Use When:**  
+You need to create an add-in that:
+- Displays web content or documentation within UE
+- Integrates web-based tools or dashboards
+- Provides access to online resources without leaving the application
+- Embeds modern web applications with full browser capabilities
+- Requires proper rendering of contemporary websites (unlike the old WebBrowser control)
+
+**How to Use:**  
+Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
+1. Copy this entire template folder to `source/[YourAddinName]/`
+2. Rename all files and folders containing "WebpageAddInTemplate" to your add-in name
+3. Replace all text occurrences of "WebpageAddInTemplate" with your add-in name throughout the project
+
+```powershell
+.\scripts\New-UEAddin.ps1 -AddinName "MyWebViewer" -Template "WebpageAddInTemplate"
+```
+
+**Requirements:**
+- Microsoft Edge WebView2 Runtime (included with AVEVA Unified Engineering installation)
+- WebView2 assemblies referenced from UNIFIED_ENGINEERING_REFERENCE_PATH
 
 ### FlexibleExplorerAddInTemplate
 
