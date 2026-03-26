@@ -80,8 +80,7 @@ namespace Aveva.Core.Samples
                 }
                 catch (Exception exception)
                 {
-                    //MessageBoxEx.Show(exception.Message + ", "+ attribute.Name);
-                    string excMessage = exception.Message;
+                    attributeListControl.AddAttribute(attribute.Name, "<Error reading attribute>");
                 }
             }
 
