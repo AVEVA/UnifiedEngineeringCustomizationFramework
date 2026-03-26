@@ -35,7 +35,6 @@ begin {
 }
 
 process {
-    $samplesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "samples\"
     $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins\"
     $pmlLibFolder = Join-Path -Path $CustomizationRootDir -ChildPath "pmllib\"
     $configPath = Join-Path -Path $CustomizationRootDir -ChildPath "environment.json"
@@ -54,9 +53,9 @@ process {
         $latestUnpackPath = Invoke-UEUnpack
     }
 
-    Initialize-DirectoryStructure -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder
-    Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder -PmlLibFolder $pmlLibFolder -UnpackPath $latestUnpackPath
-    Install-UEFiles -UnpackPath $latestUnpackPath -SamplesFolder $samplesFolder -AddinsFolder $addinsFolder -SkipExisting:$ReuseEnvironment
+    Initialize-DirectoryStructure -AddinsFolder $addinsFolder -PmlLibFolder $pmlLibFolder
+    Set-EnvironmentConfiguration -ConfigPath $configPath -AddinsFolder $addinsFolder -PmlLibFolder $pmlLibFolder -UnpackPath $latestUnpackPath
+    Install-UEFiles -UnpackPath $latestUnpackPath -AddinsFolder $addinsFolder -SkipExisting:$ReuseEnvironment
 
     Write-Host "Finished." -ForegroundColor Green
 }

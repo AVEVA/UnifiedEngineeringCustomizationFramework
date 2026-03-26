@@ -330,9 +330,6 @@ function Set-EnvironmentConfiguration {
     .PARAMETER ConfigPath
         The full path where the environment.json configuration file will be saved.
 
-    .PARAMETER SamplesFolder
-        The path to the samples folder.
-
     .PARAMETER AddinsFolder
         The path to the addins folder.
 
@@ -348,7 +345,7 @@ function Set-EnvironmentConfiguration {
         Returns the configuration data that was created and applied.
 
     .EXAMPLE
-        Set-EnvironmentConfiguration -ConfigPath "C:\config\environment.json" -SamplesFolder "C:\samples" -AddinsFolder "C:\addins" -PmlLibFolder "C:\pmllib" -UnpackPath "C:\binaries"
+        Set-EnvironmentConfiguration -ConfigPath "C:\config\environment.json" -AddinsFolder "C:\addins" -PmlLibFolder "C:\pmllib" -UnpackPath "C:\binaries"
 
     .NOTES
         This function persists environment variables to the user profile registry.
@@ -357,9 +354,6 @@ function Set-EnvironmentConfiguration {
     param (
         [Parameter(Mandatory = $true)]
         [string]$ConfigPath,
-
-        [Parameter(Mandatory = $true)]
-        [string]$SamplesFolder,
 
         [Parameter(Mandatory = $true)]
         [string]$AddinsFolder,
@@ -400,153 +394,63 @@ function Initialize-DirectoryStructure {
         Creates the customization environment directory structure.
 
     .DESCRIPTION
-        Creates the samples, addins, and pmllib directories required for the
+        Creates the addins and pmllib directories required for the
         UE customization environment.
-
-    .PARAMETER SamplesFolder
-        The path to the samples folder to create.
 
     .PARAMETER AddinsFolder
         The path to the addins folder to create.
 
+    .PARAMETER PmlLibFolder
+        The path to the pmllib folder to create.
+
     .EXAMPLE
-        Initialize-DirectoryStructure -SamplesFolder "C:\samples" -AddinsFolder "C:\addins"
+        Initialize-DirectoryStructure -AddinsFolder "C:\addins" -PmlLibFolder "C:\pmllib"
     #>
     [CmdletBinding()]
     param (
         [Parameter(Mandatory = $true)]
-        [string]$SamplesFolder,
+        [string]$AddinsFolder,
 
         [Parameter(Mandatory = $true)]
-        [string]$AddinsFolder
+        [string]$PmlLibFolder
     )
 
     Write-Host "Setting up customization environment..." -ForegroundColor Cyan
-    Write-Host "Creating directory at $SamplesFolder..." -ForegroundColor Cyan
-    New-Item -Path $SamplesFolder -ItemType Directory -Force | Out-Null
     Write-Host "Creating directory at $AddinsFolder..." -ForegroundColor Cyan
     New-Item -Path $AddinsFolder -ItemType Directory -Force | Out-Null
     
     # Create pmllib directory structure
-    $rootDir = Split-Path -Path $SamplesFolder -Parent
-    $pmlLibRoot = Join-Path -Path $rootDir -ChildPath "pmllib"
-    Write-Host "Creating directory at $pmlLibRoot..." -ForegroundColor Cyan
-    New-Item -Path $pmlLibRoot -ItemType Directory -Force | Out-Null
+    Write-Host "Creating directory at $PmlLibFolder..." -ForegroundColor Cyan
+    New-Item -Path $PmlLibFolder -ItemType Directory -Force | Out-Null
     Write-Host "Creating PML library subdirectories..." -ForegroundColor Cyan
-    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "forms") -ItemType Directory -Force | Out-Null
-    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "functions") -ItemType Directory -Force | Out-Null
-    New-Item -Path (Join-Path -Path $pmlLibRoot -ChildPath "objects") -ItemType Directory -Force | Out-Null
-}
-
-function Update-SampleCsprojReferences {
-    <#
-    .SYNOPSIS
-        Updates .csproj files to include UNIFIED_ENGINEERING_REFERENCE_PATH and PostBuildEvent.
-
-    .DESCRIPTION
-        Finds all .csproj files in the specified folder and adds PropertyGroups for
-        ReferencePath pointing to $(UNIFIED_ENGINEERING_REFERENCE_PATH) and a
-        PostBuildEvent to copy the output DLL to the addins folder.
-
-    .PARAMETER SamplesFolder
-        The path to the folder containing .csproj files to update.
-
-    .EXAMPLE
-        Update-SampleCsprojReferences -SamplesFolder "C:\samples"
-    #>
-    [CmdletBinding()]
-    param (
-        [Parameter(Mandatory = $true)]
-        [string]$SamplesFolder
-    )
-
-    Write-Host "Updating .csproj files in samples..." -ForegroundColor Cyan
-    $csprojFiles = Get-ChildItem -Path $SamplesFolder -Filter "*.csproj" -Recurse -File
-    foreach ($csprojFile in $csprojFiles) {
-        # Ensure the file is writable (samples can extract as read-only).
-        if ($csprojFile.IsReadOnly) {
-            Set-ItemProperty -Path $csprojFile.FullName -Name IsReadOnly -Value $false
-        }
-
-        $csprojXml = New-Object System.Xml.XmlDocument
-        $csprojXml.PreserveWhitespace = $false
-        $csprojXml.Load($csprojFile.FullName)
-
-        $nsUri = $csprojXml.DocumentElement.NamespaceURI
-        $propertyGroupPath = "/*[local-name()='Project']/*[local-name()='PropertyGroup']"
-
-        # Add ReferencePath as the first PropertyGroup
-        $existingRefPath = $csprojXml.SelectSingleNode("$propertyGroupPath/*[local-name()='ReferencePath' and contains(., 'UNIFIED_ENGINEERING_REFERENCE_PATH')]")
-        if (-not $existingRefPath) {
-            $newPropertyGroup = if ($nsUri) { $csprojXml.CreateElement("PropertyGroup", $nsUri) } else { $csprojXml.CreateElement("PropertyGroup") }
-            $refPathNode = if ($nsUri) { $csprojXml.CreateElement("ReferencePath", $nsUri) } else { $csprojXml.CreateElement("ReferencePath") }
-            $refPathNode.InnerText = '$(UNIFIED_ENGINEERING_REFERENCE_PATH)'
-            $newPropertyGroup.AppendChild($refPathNode) | Out-Null
-            
-            # Insert as the first PropertyGroup (after Import elements)
-            $firstPropertyGroup = $csprojXml.SelectSingleNode($propertyGroupPath)
-            if ($firstPropertyGroup) {
-                $firstPropertyGroup.ParentNode.InsertBefore($newPropertyGroup, $firstPropertyGroup) | Out-Null
-            }
-            else {
-                $csprojXml.DocumentElement.AppendChild($newPropertyGroup) | Out-Null
-            }
-        }
-
-        # Add PostBuildEvent at the very bottom (before closing Project tag)
-        $existingPostBuild = $csprojXml.SelectSingleNode("$propertyGroupPath/*[local-name()='PostBuildEvent' and contains(., 'CAF_ADDINS_PATH')]")
-        if (-not $existingPostBuild) {
-            $postBuildPropertyGroup = if ($nsUri) { $csprojXml.CreateElement("PropertyGroup", $nsUri) } else { $csprojXml.CreateElement("PropertyGroup") }
-            $postBuildNode = if ($nsUri) { $csprojXml.CreateElement("PostBuildEvent", $nsUri) } else { $csprojXml.CreateElement("PostBuildEvent") }
-            $postBuildNode.InnerText = 'copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"'
-            $postBuildPropertyGroup.AppendChild($postBuildNode) | Out-Null
-            $csprojXml.DocumentElement.AppendChild($postBuildPropertyGroup) | Out-Null
-        }
-
-        # Save with proper formatting
-        $xmlWriterSettings = New-Object System.Xml.XmlWriterSettings
-        $xmlWriterSettings.Indent = $true
-        $xmlWriterSettings.IndentChars = "  "
-        $xmlWriterSettings.NewLineOnAttributes = $false
-        $xmlWriterSettings.OmitXmlDeclaration = $false
-        $xmlWriterSettings.Encoding = [System.Text.Encoding]::UTF8
-        
-        $xmlWriter = [System.Xml.XmlWriter]::Create($csprojFile.FullName, $xmlWriterSettings)
-        $csprojXml.WriteTo($xmlWriter)
-        $xmlWriter.Flush()
-        $xmlWriter.Close()
-        
-        Write-Verbose "Updated: $($csprojFile.Name)"
-    }
+    New-Item -Path (Join-Path -Path $PmlLibFolder -ChildPath "forms") -ItemType Directory -Force | Out-Null
+    New-Item -Path (Join-Path -Path $PmlLibFolder -ChildPath "functions") -ItemType Directory -Force | Out-Null
+    New-Item -Path (Join-Path -Path $PmlLibFolder -ChildPath "objects") -ItemType Directory -Force | Out-Null
 }
 
 function Install-UEFiles {
     <#
     .SYNOPSIS
-        Extracts samples and copies configuration files.
+        Copies configuration files from unpacked UE content.
 
     .DESCRIPTION
-        Locates required files (samples.zip and XML configuration files matching *Addins.xml
-        or *Customization*.xml) in the unpacked UE content, extracts samples to the samples 
-        folder, and copies all matching configuration files to the addins folder.
+        Locates XML configuration files matching *Addins.xml or *Customization*.xml
+        in the unpacked UE content and copies them to the addins folder.
 
     .PARAMETER UnpackPath
         The path to the unpacked UE binaries.
-
-    .PARAMETER SamplesFolder
-        The destination path for extracted samples.
 
     .PARAMETER AddinsFolder
         The destination path for configuration files.
 
     .PARAMETER SkipExisting
-        If specified, skips extraction and copying if files already exist to preserve customizations.
+        If specified, skips copying if files already exist to preserve customizations.
 
     .EXAMPLE
-        Install-UEFiles -UnpackPath "C:\UE\Unpack" -SamplesFolder "C:\samples" -AddinsFolder "C:\addins"
+        Install-UEFiles -UnpackPath "C:\UE\Unpack" -AddinsFolder "C:\addins"
 
     .EXAMPLE
-        Install-UEFiles -UnpackPath "C:\UE\Unpack" -SamplesFolder "C:\samples" -AddinsFolder "C:\addins" -SkipExisting
+        Install-UEFiles -UnpackPath "C:\UE\Unpack" -AddinsFolder "C:\addins" -SkipExisting
     #>
     [CmdletBinding()]
     param (
@@ -554,31 +458,11 @@ function Install-UEFiles {
         [string]$UnpackPath,
 
         [Parameter(Mandatory = $true)]
-        [string]$SamplesFolder,
-
-        [Parameter(Mandatory = $true)]
         [string]$AddinsFolder,
 
         [Parameter(Mandatory = $false)]
         [switch]$SkipExisting
     )
-
-    Write-Host "Locating required files in unpacked content..." -ForegroundColor Cyan
-    $samplesZip = Find-RequiredFile -RootPath $UnpackPath -FileName "samples.zip"
-
-    # Check if samples folder already has content
-    $samplesExist = (Test-Path $SamplesFolder) -and ((Get-ChildItem -Path $SamplesFolder -ErrorAction SilentlyContinue).Count -gt 0)
-    
-    if ($SkipExisting -and $samplesExist) {
-        Write-Host "Samples folder already contains files. Skipping extraction to preserve existing content." -ForegroundColor Yellow
-    }
-    else {
-        Write-Host "Extracting samples to $SamplesFolder..." -ForegroundColor Cyan
-        Expand-Archive -Path $samplesZip -DestinationPath $SamplesFolder -Force
-        Write-Verbose "Samples extracted successfully."
-    }
-
-    Update-SampleCsprojReferences -SamplesFolder $SamplesFolder
 
     Write-Host "Copying configuration files to addins folder..." -ForegroundColor Cyan
     
@@ -702,7 +586,7 @@ function Invoke-EnvironmentCleanup {
                 Cleans up the UE customization environment folders.
 
             .DESCRIPTION
-                Deletes the samples, addins, and pmllib folders. The source folder containing
+                Deletes the addins and pmllib folders. The source folder containing
                 custom add-in projects is preserved; use Remove-UEAddin to delete
                 individual add-ins.
 
@@ -716,12 +600,11 @@ function Invoke-EnvironmentCleanup {
             Write-Host "Cleaning customization environment..." -ForegroundColor Cyan
             Write-Host "Using customization directory: $CustomizationRootDir" -ForegroundColor Gray
 
-            $samplesFolder = Join-Path -Path $CustomizationRootDir -ChildPath "samples"
             $addinsFolder = Join-Path -Path $CustomizationRootDir -ChildPath "addins"
             $pmlLibFolder = Join-Path -Path $CustomizationRootDir -ChildPath "pmllib"
             $configPath = Join-Path -Path $CustomizationRootDir -ChildPath "environment.json"
 
-            $foldersToCheck = @($samplesFolder, $addinsFolder, $pmlLibFolder)
+            $foldersToCheck = @($addinsFolder, $pmlLibFolder)
             $existingFolders = @($foldersToCheck | Where-Object { Test-Path -Path $_ })
             $configExists = Test-Path -Path $configPath
 

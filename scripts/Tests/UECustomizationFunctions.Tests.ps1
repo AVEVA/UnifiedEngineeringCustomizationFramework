@@ -83,14 +83,14 @@ Describe 'UECustomizationFunctions Module' {
     }
 
     Context 'Initialize-DirectoryStructure' {
-        It 'creates samples and addins directories' {
+        It 'creates addins and pmllib directories' {
             $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
             try {
-                $samples = Join-Path $tempRoot.FullName 'samples'
                 $addins  = Join-Path $tempRoot.FullName 'addins'
-                Initialize-DirectoryStructure -SamplesFolder $samples -AddinsFolder $addins
-                Test-Path $samples | Should -BeTrue
+                $pmllib  = Join-Path $tempRoot.FullName 'pmllib'
+                Initialize-DirectoryStructure -AddinsFolder $addins -PmlLibFolder $pmllib
                 Test-Path $addins  | Should -BeTrue
+                Test-Path $pmllib  | Should -BeTrue
             }
             finally {
                 Remove-Item -Path $tempRoot.FullName -Recurse -Force
@@ -100,11 +100,11 @@ Describe 'UECustomizationFunctions Module' {
         It 'creates nested directory paths' {
             $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
             try {
-                $samples = Join-Path $tempRoot.FullName 'nested\path\samples'
                 $addins  = Join-Path $tempRoot.FullName 'nested\path\addins'
-                Initialize-DirectoryStructure -SamplesFolder $samples -AddinsFolder $addins
-                Test-Path $samples | Should -BeTrue
+                $pmllib  = Join-Path $tempRoot.FullName 'nested\path\pmllib'
+                Initialize-DirectoryStructure -AddinsFolder $addins -PmlLibFolder $pmllib
                 Test-Path $addins  | Should -BeTrue
+                Test-Path $pmllib  | Should -BeTrue
             }
             finally {
                 Remove-Item -Path $tempRoot.FullName -Recurse -Force
@@ -117,12 +117,11 @@ Describe 'UECustomizationFunctions Module' {
             $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $configPath = Join-Path $tempRoot.FullName 'environment.json'
-                $samples = Join-Path $tempRoot.FullName 'samples'
                 $addins  = Join-Path $tempRoot.FullName 'addins'
                 $pmlLib  = Join-Path $tempRoot.FullName 'pmllib'
                 $unpack  = Join-Path $tempRoot.FullName 'binaries'
                 
-                $config = Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samples -AddinsFolder $addins -PmlLibFolder $pmlLib -UnpackPath $unpack
+                $config = Set-EnvironmentConfiguration -ConfigPath $configPath -AddinsFolder $addins -PmlLibFolder $pmlLib -UnpackPath $unpack
                 
                 Test-Path $configPath | Should -BeTrue
                 $config.CAF_ADDINS_PATH | Should -Be $addins
@@ -138,12 +137,11 @@ Describe 'UECustomizationFunctions Module' {
             $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $configPath = Join-Path $tempRoot.FullName 'environment.json'
-                $samples = Join-Path $tempRoot.FullName 'samples'
                 $addins  = Join-Path $tempRoot.FullName 'addins'
                 $pmlLib  = Join-Path $tempRoot.FullName 'pmllib'
                 $unpack  = Join-Path $tempRoot.FullName 'binaries'
                 
-                Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samples -AddinsFolder $addins -PmlLibFolder $pmlLib -UnpackPath $unpack
+                Set-EnvironmentConfiguration -ConfigPath $configPath -AddinsFolder $addins -PmlLibFolder $pmlLib -UnpackPath $unpack
                 
                 $env:CAF_ADDINS_PATH | Should -Be $addins
                 $env:CAF_UIC_PATH | Should -Be $addins
@@ -164,13 +162,12 @@ Describe 'UECustomizationFunctions Module' {
             $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $configPath = Join-Path $tempRoot.FullName 'environment.json'
-                $samples = Join-Path $tempRoot.FullName 'samples'
                 $addins  = Join-Path $tempRoot.FullName 'addins'
                 $pmlLib  = Join-Path $tempRoot.FullName 'pmllib'
                 $unpack  = Join-Path $tempRoot.FullName 'binaries'
                 
                 # Create config via Set-EnvironmentConfiguration
-                Set-EnvironmentConfiguration -ConfigPath $configPath -SamplesFolder $samples -AddinsFolder $addins -PmlLibFolder $pmlLib -UnpackPath $unpack
+                Set-EnvironmentConfiguration -ConfigPath $configPath -AddinsFolder $addins -PmlLibFolder $pmlLib -UnpackPath $unpack
                 
                 # Clear session variables
                 Remove-Item -Path 'Env:CAF_ADDINS_PATH' -ErrorAction SilentlyContinue
@@ -211,14 +208,11 @@ Describe 'UECustomizationFunctions Module' {
     }
 
     Context 'Install-UEFiles' {
-        It 'throws if source directory does not exist' {
-            { Install-UEFiles -UnpackPath 'C:\nonexistent\source' -SamplesFolder (Join-Path $env:TEMP 'samples') -AddinsFolder (Join-Path $env:TEMP 'addins') } | Should -Throw
-        }
-
-        It 'throws if samples.zip is not found' {
+        It 'does not throw if source directory has no config files' {
             $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
             try {
-                { Install-UEFiles -UnpackPath $temp.FullName -SamplesFolder (Join-Path $env:TEMP 'samples') -AddinsFolder (Join-Path $env:TEMP 'addins') } | Should -Throw
+                # Should warn but not throw when no config files are found
+                { Install-UEFiles -UnpackPath $temp.FullName -AddinsFolder (Join-Path $env:TEMP 'addins') } | Should -Not -Throw
             }
             finally {
                 Remove-Item -Path $temp.FullName -Recurse -Force
@@ -340,96 +334,6 @@ Describe 'UECustomizationFunctions Module' {
     Context 'Invoke-AddinCreation' {
         It 'throws if script path does not exist' {
             { Invoke-AddinCreation -AddinName 'TestAddin' -ScriptPath 'C:\nonexistent\New-UEAddin.ps1' } | Should -Throw
-        }
-    }
-
-    Context 'Update-SampleCsprojReferences' {
-        It 'adds ReferencePath and PostBuildEvent PropertyGroups to csproj files' {
-            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
-            try {
-                $csprojPath = Join-Path $temp.FullName 'TestProject.csproj'
-                $csprojContent = @'
-<?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
-  <PropertyGroup>
-    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
-    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
-  </PropertyGroup>
-</Project>
-'@
-                Set-Content -Path $csprojPath -Value $csprojContent -Encoding UTF8
-
-                Update-SampleCsprojReferences -SamplesFolder $temp.FullName
-
-                [xml]$updatedXml = Get-Content -Path $csprojPath
-                $refPathNode = $updatedXml.SelectSingleNode("/*[local-name()='Project']/*[local-name()='PropertyGroup']/*[local-name()='ReferencePath']")
-                $refPathNode | Should -Not -BeNullOrEmpty
-                $refPathNode.InnerText | Should -Be '$(UNIFIED_ENGINEERING_REFERENCE_PATH)'
-                
-                $postBuildNode = $updatedXml.SelectSingleNode("/*[local-name()='Project']/*[local-name()='PropertyGroup']/*[local-name()='PostBuildEvent']")
-                $postBuildNode | Should -Not -BeNullOrEmpty
-                $postBuildNode.InnerText | Should -Be 'copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"'
-            }
-            finally {
-                Remove-Item -Path $temp.FullName -Recurse -Force
-            }
-        }
-
-        It 'does not duplicate PropertyGroup if already exists' {
-            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
-            try {
-                $csprojPath = Join-Path $temp.FullName 'TestProject.csproj'
-                $csprojContent = @'
-<?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
-  <PropertyGroup>
-    <ReferencePath>$(UNIFIED_ENGINEERING_REFERENCE_PATH)</ReferencePath>
-  </PropertyGroup>
-</Project>
-'@
-                Set-Content -Path $csprojPath -Value $csprojContent -Encoding UTF8
-
-                Update-SampleCsprojReferences -SamplesFolder $temp.FullName
-
-                [xml]$updatedXml = Get-Content -Path $csprojPath
-                $refPathNodes = $updatedXml.SelectNodes("/*[local-name()='Project']/*[local-name()='PropertyGroup'][*[local-name()='ReferencePath']]")
-                $refPathNodes.Count | Should -Be 1
-            }
-            finally {
-                Remove-Item -Path $temp.FullName -Recurse -Force
-            }
-        }
-
-        It 'updates multiple csproj files in nested directories' {
-            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
-            try {
-                $subdir = New-Item -Path (Join-Path $temp.FullName "SubProject") -ItemType Directory
-                
-                $csprojPath1 = Join-Path $temp.FullName 'Project1.csproj'
-                $csprojPath2 = Join-Path $subdir.FullName 'Project2.csproj'
-                
-                $csprojContent = @'
-<?xml version="1.0" encoding="utf-8"?>
-<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003" ToolsVersion="4.0">
-  <PropertyGroup>
-    <Configuration>Debug</Configuration>
-  </PropertyGroup>
-</Project>
-'@
-                Set-Content -Path $csprojPath1 -Value $csprojContent -Encoding UTF8
-                Set-Content -Path $csprojPath2 -Value $csprojContent -Encoding UTF8
-
-                Update-SampleCsprojReferences -SamplesFolder $temp.FullName
-
-                [xml]$xml1 = Get-Content -Path $csprojPath1
-                [xml]$xml2 = Get-Content -Path $csprojPath2
-                
-                $xml1.SelectSingleNode("/*[local-name()='Project']/*[local-name()='PropertyGroup']/*[local-name()='ReferencePath']") | Should -Not -BeNullOrEmpty
-                $xml2.SelectSingleNode("/*[local-name()='Project']/*[local-name()='PropertyGroup']/*[local-name()='ReferencePath']") | Should -Not -BeNullOrEmpty
-            }
-            finally {
-                Remove-Item -Path $temp.FullName -Recurse -Force
-            }
         }
     }
 }

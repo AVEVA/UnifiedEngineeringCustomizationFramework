@@ -428,7 +428,6 @@ FodyWeavers.xsd
 *.msp
 
 # UE Customization Environment directories
-samples/
 binaries/
 
 # test artefacts
