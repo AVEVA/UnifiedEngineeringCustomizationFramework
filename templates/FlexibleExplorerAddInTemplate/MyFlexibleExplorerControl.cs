@@ -2,7 +2,9 @@
 using System;
 using System.IO;
 using System.Reflection;
+using System.Text;
 using System.Windows.Forms;
+using System.Xml;
 using Aveva.ApplicationFramework;
 using Aveva.Core.FlexibleExplorer;
 
@@ -51,6 +53,34 @@ namespace Aveva.Core.Samples
         }
 
         /// <summary>
+        /// Loads XML content securely with XXE protection.
+        /// </summary>
+        /// <param name="xmlFilePath">The path to the XML file.</param>
+        /// <returns>The XML content as a string.</returns>
+        private string LoadXmlSecurely(string xmlFilePath)
+        {
+            // Create secure XML reader settings (XXE Protection)
+            var xmlReaderSettings = new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,  // Disable DTD processing
+                XmlResolver = null,  // Disable external entity resolution
+                MaxCharactersFromEntities = 1024,  // Limit entity expansion
+                MaxCharactersInDocument = 10485760  // 10MB limit
+            };
+
+            var xmlDoc = new XmlDocument();
+
+            // Load XML using secure settings
+            using (var xmlReader = XmlReader.Create(xmlFilePath, xmlReaderSettings))
+            {
+                xmlDoc.Load(xmlReader);
+            }
+
+            // Return the safely loaded XML content
+            return xmlDoc.OuterXml;
+        }
+
+        /// <summary>
         /// Initialises the Flexible Explorer.
         /// </summary>
         /// <param name="rootNode">The root node.</param>
@@ -92,9 +122,23 @@ namespace Aveva.Core.Samples
                         Log.Logger().MessageFormat("XML file not found: {0}", xmlFileName);
                         return null;
                     }
-                    var definitionProvider = new XmlDefinitionProvider((new StreamReader(xmlFile)).ReadToEnd(), xmlFileName);
+
+                    // Load XML securely with XXE protection
+                    string xmlContent = LoadXmlSecurely(xmlFile);
+                    
+                    var definitionProvider = new XmlDefinitionProvider(xmlContent, xmlFileName);
 
                     _flexibleExplorer.CreateRoots(definitionProvider.RootDefinitions, false);
+                }
+                catch (XmlException ex)
+                {
+                    // Handle XML parsing errors
+                    Log.Logger().MessageFormat("XML parsing error in {0}: {1}", xmlFileName, ex.Message);
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        $"Failed to load XML configuration: {ex.Message}",
+                        "Configuration Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
                 }
                 catch (Utilities.Messaging.PdmsException ex)
                 {
@@ -102,6 +146,7 @@ namespace Aveva.Core.Samples
                 }
                 catch (Exception ex)
                 {
+                    Log.Logger().MessageFormat("Error initializing Flexible Explorer: {0}", ex.Message);
                     ApplicationFramework.Presentation.MessageBoxEx.Show(ex.Message);
                 }
             }

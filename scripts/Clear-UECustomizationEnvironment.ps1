@@ -3,27 +3,17 @@
     Cleans up the UE Customization environment by removing generated folders.
 
 .DESCRIPTION
-    This script removes the samples andaddins folders from the
-    customization directory. It also removes any add-in folders in the source
-    directory except for the TemplateAddIn folder. It can be called standalone
-    or by other scripts to prepare for a fresh setup.
-
-.PARAMETER Force
-    If specified, deletes the folders without prompting for confirmation.
+    This script removes the samples and addins folders from the
+    customization directory. Prompts for confirmation when deleting folders
+    with more than 100 items.
 
 .EXAMPLE
     .\Clear-UECustomizationEnvironment.ps1
 
-.EXAMPLE
-    .\Clear-UECustomizationEnvironment.ps1 -Force
-
 #>
 
 [CmdletBinding()]
-param (
-    [Parameter(Mandatory = $false)]
-    [switch]$Force
-)
+param ()
 
 begin {
     $ErrorActionPreference = "Stop"
@@ -32,7 +22,7 @@ begin {
 }
 
 process {
-    Clear-UECustomizationEnvironment -Force:$Force
+    Clear-UECustomizationEnvironment
 }
 
 end {
