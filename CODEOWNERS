@@ -1,0 +1,29 @@
+# CODEOWNERS file for Unified Engineering Customization Framework
+#
+# This file defines the code owners for this repository.
+# Code owners are automatically requested for review when someone opens a pull request
+# that modifies code that they own.
+#
+# More info: https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+
+# Default owner for everything in the repo
+# This is the fallback if no specific rule matches
+* stuart.smith@aveva.com david.nolan@aveva.com
+
+# PowerShell scripts and modules
+/scripts/ stuart.smith@aveva.com david.nolan@aveva.com
+
+# Templates for add-in generation
+/templates/ stuart.smith@aveva.com david.nolan@aveva.com
+
+# Example projects
+/Examples/ stuart.smith@aveva.com david.nolan@aveva.com
+
+# PML library structure
+/pmllib/ stuart.smith@aveva.com david.nolan@aveva.com
+
+# GitHub workflows and automation
+/.github/ stuart.smith@aveva.com david.nolan@aveva.com
+
+# Documentation
+*.md stuart.smith@aveva.com david.nolan@aveva.com
