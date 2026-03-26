@@ -1,7 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
+using System.Linq;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
+using System.Security;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -16,6 +21,17 @@ namespace WebEndpointAddInTemplate
         private TextBox txtUrl;
         private DataGridView gridOutput;
         private Button btnUpdate;
+
+        /// <summary>
+        /// Allowlist of permitted hosts for external requests (SSRF protection).
+        /// Add your trusted API endpoints here.
+        /// </summary>
+        private static readonly HashSet<string> AllowedHosts = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "jsonplaceholder.typicode.com",
+            "api.yourdomain.com"
+            // Add additional trusted hosts as needed
+        };
 
         /// <summary>
         /// The dependency resolver.
@@ -115,9 +131,34 @@ namespace WebEndpointAddInTemplate
 
                 btnConnect.Text = "Connect";
             }
-            catch (Exception ex)
+            catch (ArgumentException ex)
             {
-                MessageBox.Show($"Error fetching data: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show($"Invalid URL: {ex.Message}", "Invalid Input", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnConnect.Text = "Connect";
+            }
+            catch (SecurityException ex)
+            {
+                MessageBox.Show($"Security Error: {ex.Message}", "Access Denied", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnConnect.Text = "Connect";
+            }
+            catch (HttpRequestException)
+            {
+                MessageBox.Show("Unable to fetch data from the server. Please check your connection and try again.", 
+                    "Connection Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                btnConnect.Text = "Connect";
+            }
+            catch (TaskCanceledException)
+            {
+                MessageBox.Show("Request timed out. Please try again.", 
+                    "Timeout", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnConnect.Text = "Connect";
+            }
+            catch (Exception)
+            {
+                MessageBox.Show("An unexpected error occurred. Please contact support if the problem persists.", 
+                    "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 btnConnect.Text = "Connect";
             }
             finally
@@ -128,38 +169,141 @@ namespace WebEndpointAddInTemplate
 
         private async Task<string> FetchJsonFromUrl(string url)
         {
-            using (HttpClient client = new HttpClient())
+            // Validate URL format
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri))
+            {
+                throw new ArgumentException("Invalid URL format.");
+            }
+
+            // Enforce HTTPS only (SSRF Protection)
+            if (uri.Scheme != Uri.UriSchemeHttps)
+            {
+                throw new ArgumentException("Only HTTPS URLs are allowed for security reasons.");
+            }
+
+            // Whitelist allowed hosts (SSRF Protection)
+            if (!AllowedHosts.Contains(uri.Host))
+            {
+                throw new ArgumentException($"Host '{uri.Host}' is not in the allowlist. Allowed hosts: {string.Join(", ", AllowedHosts)}");
+            }
+
+            // Block private IP ranges (SSRF Protection)
+            try
+            {
+                IPAddress[] ipAddresses = await Dns.GetHostAddressesAsync(uri.Host);
+                foreach (var ip in ipAddresses)
+                {
+                    if (IsPrivateIP(ip))
+                    {
+                        throw new SecurityException("Access to private IP ranges is forbidden for security reasons.");
+                    }
+                }
+            }
+            catch (SocketException)
+            {
+                throw new ArgumentException($"Unable to resolve host '{uri.Host}'.");
+            }
+
+            // Configure HttpClient with security settings
+            var handler = new HttpClientHandler
+            {
+                ServerCertificateCustomValidationCallback = (message, cert, chain, errors) =>
+                {
+                    // Enforce strict certificate validation
+                    if (errors != System.Net.Security.SslPolicyErrors.None)
+                    {
+                        // In production, log this for security monitoring
+                        return false;
+                    }
+                    return true;
+                }
+            };
+
+            using (HttpClient client = new HttpClient(handler))
             {
                 client.Timeout = TimeSpan.FromSeconds(30);
-                HttpResponseMessage response = await client.GetAsync(url);
+                client.DefaultRequestHeaders.Add("User-Agent", "AVEVA-UE-Customization/1.0");
+
+                HttpResponseMessage response = await client.GetAsync(uri);
                 response.EnsureSuccessStatusCode();
+
+                // Limit response size to prevent DoS (10MB limit)
+                const long maxResponseSize = 10 * 1024 * 1024;
+                if (response.Content.Headers.ContentLength > maxResponseSize)
+                {
+                    throw new InvalidOperationException("Response size exceeds maximum allowed limit.");
+                }
+
                 return await response.Content.ReadAsStringAsync();
             }
         }
 
+        /// <summary>
+        /// Checks if an IP address is in a private range (SSRF Protection).
+        /// </summary>
+        /// <param name="ip">The IP address to check.</param>
+        /// <returns>True if the IP is private, false otherwise.</returns>
+        private static bool IsPrivateIP(IPAddress ip)
+        {
+            if (ip.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                // Block IPv6 loopback and private addresses
+                return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || IPAddress.IsLoopback(ip);
+            }
+
+            byte[] bytes = ip.GetAddressBytes();
+            
+            // Check for private IPv4 ranges:
+            // 10.0.0.0/8
+            // 127.0.0.0/8 (loopback)
+            // 172.16.0.0/12
+            // 192.168.0.0/16
+            // 169.254.0.0/16 (link-local)
+            return bytes[0] == 10 ||
+                   bytes[0] == 127 ||
+                   (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) ||
+                   (bytes[0] == 192 && bytes[1] == 168) ||
+                   (bytes[0] == 169 && bytes[1] == 254);
+        }
+
         private void BindJsonToGrid(string json)
         {
+            // Limit JSON size to prevent DoS attacks (5MB limit)
+            const int maxJsonSize = 5 * 1024 * 1024;
+            if (json.Length > maxJsonSize)
+            {
+                throw new InvalidOperationException("JSON response too large to process.");
+            }
+
             DataTable table = new DataTable();
             table.Columns.Add("Path");
             table.Columns.Add("Type");
             table.Columns.Add("Value");
 
             JToken root = JToken.Parse(json);
-            AddJsonRows(root, "$", table);
+            const int maxRecursionDepth = 32;
+            AddJsonRows(root, "$", table, 0, maxRecursionDepth);
 
             this.gridOutput.AutoGenerateColumns = true;
             this.gridOutput.DataSource = table;
         }
 
-        private void AddJsonRows(JToken token, string path, DataTable table)
+        private void AddJsonRows(JToken token, string path, DataTable table, int depth, int maxDepth)
         {
+            // Prevent stack overflow by limiting recursion depth
+            if (depth > maxDepth)
+            {
+                table.Rows.Add(path, "Error", "<Max depth exceeded>");
+                return;
+            }
+
             if (token.Type == JTokenType.Object)
             {
                 table.Rows.Add(path, token.Type.ToString(), "(object)");
 
                 foreach (JProperty property in ((JObject)token).Properties())
                 {
-                    AddJsonRows(property.Value, path + "." + property.Name, table);
+                    AddJsonRows(property.Value, path + "." + property.Name, table, depth + 1, maxDepth);
                 }
 
                 return;
@@ -173,7 +317,7 @@ namespace WebEndpointAddInTemplate
                 int index = 0;
                 foreach (JToken item in array)
                 {
-                    AddJsonRows(item, string.Format(CultureInfo.InvariantCulture, "{0}[{1}]", path, index), table);
+                    AddJsonRows(item, string.Format(CultureInfo.InvariantCulture, "{0}[{1}]", path, index), table, depth + 1, maxDepth);
                     index++;
                 }
 
