@@ -21,9 +21,9 @@ Before working with this repository, you'll need:
    - Must be installed with the `UE` command available in your PATH
    - Required for unpacking MSIX packages and running customizations
 
-4. **PowerShell 5.0 or higher**
-   - Included with Windows 10/11 by default
-   - Scripts are designed for PowerShell (pwsh.exe)
+4. **PowerShell 7.0 or higher**
+   - Install PowerShell 7 so `pwsh.exe` is available
+   - Scripts are designed for PowerShell (`pwsh.exe`)
 
 ### Setting Up VS Code
 
@@ -223,7 +223,7 @@ CustomizationRootDir/
    - **Full setup**: Clean samples and addins folders, then rebuild (source folder is preserved)
 
 **Requirements:**
-- PowerShell 5.0 or higher
+- PowerShell 7.0 or higher
 - `UE` command available in PATH
 - Access to `C:\Users\Public\Documents\AVEVA\Unpack\AVEVA.UnifiedEngineering`
 
