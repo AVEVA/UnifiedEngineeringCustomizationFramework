@@ -2,10 +2,12 @@ using System;
 using System.Data;
 using System.Globalization;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Aveva.ApplicationFramework;
+using Aveva.Core.Utilities.AvevaConnect;
 using Newtonsoft.Json.Linq;
 
 namespace WebEndpointAddInTemplate
@@ -128,12 +130,20 @@ namespace WebEndpointAddInTemplate
 
         private async Task<string> FetchJsonFromUrl(string url)
         {
-            using (HttpClient client = new HttpClient())
+            var accessToken = CoreConnectManager.GetAccessToken();
+
+            using (var client = new HttpClient())
+            using (var request = new HttpRequestMessage(HttpMethod.Get, url))
             {
                 client.Timeout = TimeSpan.FromSeconds(30);
-                HttpResponseMessage response = await client.GetAsync(url);
-                response.EnsureSuccessStatusCode();
-                return await response.Content.ReadAsStringAsync();
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+                using (var response = await client.SendAsync(request))
+                {
+                    response.EnsureSuccessStatusCode();
+                    return await response.Content.ReadAsStringAsync();
+                }
             }
         }
 
