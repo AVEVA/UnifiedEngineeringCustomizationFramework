@@ -1,10 +1,10 @@
 using System.Reflection;
 
-[assembly: AssemblyTitle("WebEndpointAddInTemplate")]
-[assembly: AssemblyDescription("WebEndpointAddInTemplate project for UE")]
+[assembly: AssemblyTitle("ConnectWebEndpointAddInTemplate")]
+[assembly: AssemblyDescription("ConnectWebEndpointAddInTemplate project for UE")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("AVEVA Solutions Ltd")]
-[assembly: AssemblyProduct("WebEndpointAddInTemplate")]
+[assembly: AssemblyProduct("ConnectWebEndpointAddInTemplate")]
 [assembly: AssemblyCopyright("Copyright")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]

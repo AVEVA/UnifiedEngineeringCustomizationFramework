@@ -3,14 +3,14 @@
   <Version>1.0</Version>
   <FormsMetaData />
   <Tools>
-    <StateButtonTool Name="WebEndpointAddInTemplate.StateButton1">
+    <StateButtonTool Name="ConnectWebEndpointAddInTemplate.StateButton1">
       <Command>
         <Type>Instance</Type>
-        <Key>WebEndpointAddInTemplate.ShowWindow</Key>
+        <Key>ConnectWebEndpointAddInTemplate.ShowWindow</Key>
         <Arguments />
       </Command>
       <Image />
-      <Caption>WebEndpointAddInTemplateButton</Caption>
+      <Caption>ConnectWebEndpointAddInTemplateButton</Caption>
       <HelpContext />
       <DisplayStyle>Default</DisplayStyle>
     </StateButtonTool>
@@ -28,21 +28,21 @@
   <ContextualTabGroups />
   <TabToolbarTools />
   <Tabs>
-    <Tab Name="WebEndpointAddInTemplate.Tab0">
-      <Caption>WebEndpointAddInTemplate</Caption>
+    <Tab Name="ConnectWebEndpointAddInTemplate.Tab0">
+      <Caption>ConnectWebEndpointAddInTemplate</Caption>
       <ContextualTabGroup>
         <Item>None</Item>
       </ContextualTabGroup>
       <Groups>
-        <Group Name="WebEndpointAddInTemplate.WebEndpointAddInTemplateGroup1">
+        <Group Name="ConnectWebEndpointAddInTemplate.ConnectWebEndpointAddInTemplateGroup1">
           <Tools>
-            <Tool Name="WebEndpointAddInTemplate.StateButton1" />
+            <Tool Name="ConnectWebEndpointAddInTemplate.StateButton1" />
           </Tools>
-          <Caption>WebEndpointAddInTemplate</Caption>
+          <Caption>ConnectWebEndpointAddInTemplate</Caption>
         </Group>
       </Groups>
     </Tab>
   </Tabs>
   <MiniToolbarTools />
-  <Namespace>WebEndpointAddInTemplate</Namespace>
+  <Namespace>ConnectWebEndpointAddInTemplate</Namespace>
 </UserInterfaceCustomization>
