@@ -5,12 +5,14 @@ using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Security;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Aveva.ApplicationFramework;
+using Aveva.Core.Utilities.AvevaConnect;
 using Newtonsoft.Json.Linq;
 
 namespace WebEndpointAddInTemplate
@@ -204,6 +206,9 @@ namespace WebEndpointAddInTemplate
                 throw new ArgumentException($"Unable to resolve host '{uri.Host}'.");
             }
 
+            // Get access token from CoreConnectManager for authorization
+            var accessToken = CoreConnectManager.GetAccessToken();
+
             // Configure HttpClient with security settings
             var handler = new HttpClientHandler
             {
@@ -219,22 +224,27 @@ namespace WebEndpointAddInTemplate
                 }
             };
 
-            using (HttpClient client = new HttpClient(handler))
+            using (var client = new HttpClient(handler))
+            using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
             {
                 client.Timeout = TimeSpan.FromSeconds(30);
                 client.DefaultRequestHeaders.Add("User-Agent", "AVEVA-UE-Customization/1.0");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-                HttpResponseMessage response = await client.GetAsync(uri);
-                response.EnsureSuccessStatusCode();
-
-                // Limit response size to prevent DoS (10MB limit)
-                const long maxResponseSize = 10 * 1024 * 1024;
-                if (response.Content.Headers.ContentLength > maxResponseSize)
+                using (var response = await client.SendAsync(request))
                 {
-                    throw new InvalidOperationException("Response size exceeds maximum allowed limit.");
-                }
+                    response.EnsureSuccessStatusCode();
 
-                return await response.Content.ReadAsStringAsync();
+                    // Limit response size to prevent DoS (10MB limit)
+                    const long maxResponseSize = 10 * 1024 * 1024;
+                    if (response.Content.Headers.ContentLength > maxResponseSize)
+                    {
+                        throw new InvalidOperationException("Response size exceeds maximum allowed limit.");
+                    }
+
+                    return await response.Content.ReadAsStringAsync();
+                }
             }
         }
 
