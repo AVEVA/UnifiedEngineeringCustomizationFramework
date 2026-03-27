@@ -1,32 +1,32 @@
-using Aveva.ApplicationFramework;
+﻿using Aveva.ApplicationFramework;
 using Aveva.ApplicationFramework.Presentation;
 using Aveva.Core.Database;
 
-namespace WebEndpointAddInTemplate
+namespace ConnectWebEndpointAddinTemplate
 {
-    public class WebEndpointAddInTemplate : IAddinInjected
+    public class ConnectWebEndpointAddinTemplate : IAddinInjected
     {
         private DockedWindow _window;
-        private WebEndpointAddInTemplateControl _control;
-        private ShowWebEndpointAddInTemplateCommand _showCommand;
-        private const string AddinKey = "WebEndpointAddInTemplate.DockedWindow";
+        private ConnectWebEndpointAddinTemplateControl _control;
+        private ShowConnectWebEndpointAddinTemplateCommand _showCommand;
+        private const string AddinKey = "ConnectWebEndpointAddinTemplate.DockedWindow";
 
-        public string Description => "WebEndpointAddInTemplate scaffold for UE";
+        public string Description => "ConnectWebEndpointAddinTemplate scaffold for UE";
 
-        public string Name => "WebEndpointAddInTemplate";
+        public string Name => "ConnectWebEndpointAddinTemplate";
 
         public void Start(IDependencyResolver resolver)
         {
             // Resolve window manager and create an empty docked window
             IWindowManager windowManager = DependencyResolver.GetImplementationOf<IWindowManager>();
-            _control = new WebEndpointAddInTemplateControl(resolver);
-            _window = windowManager.CreateDockedWindow(AddinKey, "WebEndpointAddInTemplate", _control, DockedPosition.Right);
+            _control = new ConnectWebEndpointAddinTemplateControl(resolver);
+            _window = windowManager.CreateDockedWindow(AddinKey, "ConnectWebEndpointAddinTemplate", _control, DockedPosition.Right);
             _window.Width = 300;
             _window.SaveLayout = true;
 
             // Register command to show/hide the docked window
             ICommandManager commandManager = DependencyResolver.GetImplementationOf<ICommandManager>();
-            _showCommand = new ShowWebEndpointAddInTemplateCommand(_window);
+            _showCommand = new ShowConnectWebEndpointAddinTemplateCommand(_window);
             commandManager.Commands.Add(_showCommand);
         }
 

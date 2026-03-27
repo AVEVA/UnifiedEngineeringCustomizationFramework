@@ -1,16 +1,16 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <UserInterfaceCustomization xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="www.aveva.com">
   <Version>1.0</Version>
   <FormsMetaData />
   <Tools>
-    <StateButtonTool Name="WebEndpointAddInTemplate.StateButton1">
+    <StateButtonTool Name="ConnectWebEndpointAddinTemplate.StateButton1">
       <Command>
         <Type>Instance</Type>
-        <Key>WebEndpointAddInTemplate.ShowWindow</Key>
+        <Key>ConnectWebEndpointAddinTemplate.ShowWindow</Key>
         <Arguments />
       </Command>
       <Image />
-      <Caption>WebEndpointAddInTemplateButton</Caption>
+      <Caption>ConnectWebEndpointAddinTemplateButton</Caption>
       <HelpContext />
       <DisplayStyle>Default</DisplayStyle>
     </StateButtonTool>
@@ -28,21 +28,21 @@
   <ContextualTabGroups />
   <TabToolbarTools />
   <Tabs>
-    <Tab Name="WebEndpointAddInTemplate.Tab0">
-      <Caption>WebEndpointAddInTemplate</Caption>
+    <Tab Name="ConnectWebEndpointAddinTemplate.Tab0">
+      <Caption>ConnectWebEndpointAddinTemplate</Caption>
       <ContextualTabGroup>
         <Item>None</Item>
       </ContextualTabGroup>
       <Groups>
-        <Group Name="WebEndpointAddInTemplate.WebEndpointAddInTemplateGroup1">
+        <Group Name="ConnectWebEndpointAddinTemplate.ConnectWebEndpointAddinTemplateGroup1">
           <Tools>
-            <Tool Name="WebEndpointAddInTemplate.StateButton1" />
+            <Tool Name="ConnectWebEndpointAddinTemplate.StateButton1" />
           </Tools>
-          <Caption>WebEndpointAddInTemplate</Caption>
+          <Caption>ConnectWebEndpointAddinTemplate</Caption>
         </Group>
       </Groups>
     </Tab>
   </Tabs>
   <MiniToolbarTools />
-  <Namespace>WebEndpointAddInTemplate</Namespace>
+  <Namespace>ConnectWebEndpointAddinTemplate</Namespace>
 </UserInterfaceCustomization>
