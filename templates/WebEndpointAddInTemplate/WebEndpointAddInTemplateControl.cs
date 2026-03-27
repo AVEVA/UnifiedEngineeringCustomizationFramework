@@ -206,9 +206,6 @@ namespace WebEndpointAddInTemplate
                 throw new ArgumentException($"Unable to resolve host '{uri.Host}'.");
             }
 
-            // Get access token from CoreConnectManager for authorization
-            var accessToken = CoreConnectManager.GetAccessToken();
-
             // Configure HttpClient with security settings
             var handler = new HttpClientHandler
             {
@@ -225,26 +222,43 @@ namespace WebEndpointAddInTemplate
             };
 
             using (var client = new HttpClient(handler))
-            using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
             {
                 client.Timeout = TimeSpan.FromSeconds(30);
                 client.DefaultRequestHeaders.Add("User-Agent", "AVEVA-UE-Customization/1.0");
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-                using (var response = await client.SendAsync(request))
+                // Retry once on 401 in case the first token is expired.
+                const int maxAttempts = 2;
+                for (int attempt = 1; attempt <= maxAttempts; attempt++)
                 {
-                    response.EnsureSuccessStatusCode();
+                    var accessToken = CoreConnectManager.GetAccessToken();
 
-                    // Limit response size to prevent DoS (10MB limit)
-                    const long maxResponseSize = 10 * 1024 * 1024;
-                    if (response.Content.Headers.ContentLength > maxResponseSize)
+                    using (var request = new HttpRequestMessage(HttpMethod.Get, uri))
                     {
-                        throw new InvalidOperationException("Response size exceeds maximum allowed limit.");
-                    }
+                        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+                        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
 
-                    return await response.Content.ReadAsStringAsync();
+                        using (var response = await client.SendAsync(request))
+                        {
+                            if (response.StatusCode == HttpStatusCode.Unauthorized && attempt < maxAttempts)
+                            {
+                                continue;
+                            }
+
+                            response.EnsureSuccessStatusCode();
+
+                            // Limit response size to prevent DoS (10MB limit)
+                            const long maxResponseSize = 10 * 1024 * 1024;
+                            if (response.Content.Headers.ContentLength > maxResponseSize)
+                            {
+                                throw new InvalidOperationException("Response size exceeds maximum allowed limit.");
+                            }
+
+                            return await response.Content.ReadAsStringAsync();
+                        }
+                    }
                 }
+
+                throw new HttpRequestException("Failed to fetch data after token refresh retry.");
             }
         }
 
