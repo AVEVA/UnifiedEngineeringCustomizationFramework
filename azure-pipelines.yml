@@ -1,0 +1,281 @@
+# Hybrid validation pipeline for the GitHub-hosted UE customization repo.
+#
+# This pipeline is intended to be connected to GitHub through the Azure Pipelines GitHub App
+# so its checks surface back into GitHub pull requests targeting main.
+#
+# The hosted test stage can run immediately.
+# The security stage is disabled by default until the Technology project has:
+# - a self-hosted Windows pool with UE installed and MSBuild available
+# - service connections named `Coverity on Polaris` and `BlackDuckScanner`
+# - a variable group named `BlackDuck on Polaris` exposing BLACKDUCK_ACCESS_TOKEN
+
+resources:
+  repositories:
+    - repository: Templates
+      type: git
+      name: Dabacon Products/Templates
+      ref: refs/heads/main
+
+variables:
+  - template: variables.yml@Templates
+  - name: HostedVmImage
+    value: windows-latest
+  - name: SecurityPoolName
+    value: Technology UE Validation
+  - name: EnableSecurityScans
+    value: 'false'
+  - name: CoverityServiceConnection
+    value: Coverity on Polaris
+  - name: BlackDuckServiceConnection
+    value: BlackDuckScanner
+  - name: BlackDuckGroup
+    value: DabaconProductsGroup
+  - name: CoverityProjectTeam
+    value: .RnD.Polaris.Dabacon-Products.SecurityAdvisors
+  - name: CoverityCliVersion
+    value: 2025.9.0
+
+trigger:
+  branches:
+    include:
+      - main
+
+pr:
+  autoCancel: 'true'
+  branches:
+    include:
+      - main
+
+stages:
+  - stage: HostedTests
+    displayName: Hosted Tests
+    jobs:
+      - job: Pester
+        displayName: Pester
+        pool:
+          vmImage: $(HostedVmImage)
+        steps:
+          - checkout: self
+            fetchDepth: '0'
+
+          - pwsh: |
+              Write-Host "PowerShell version: $($PSVersionTable.PSVersion)"
+            displayName: Show PowerShell version
+
+          - pwsh: |
+              if (-not (Get-PackageProvider -Name NuGet -ListAvailable -ErrorAction SilentlyContinue)) {
+                Write-Host "Installing NuGet provider..."
+                Install-PackageProvider -Name NuGet -MinimumVersion 2.8.5.201 -Force | Out-Null
+              }
+            displayName: Install NuGet provider
+
+          - pwsh: |
+              $psGallery = Get-PSRepository -Name 'PSGallery' -ErrorAction SilentlyContinue
+              if ($psGallery -and $psGallery.InstallationPolicy -ne 'Trusted') {
+                Write-Host "Trusting PSGallery..."
+                Set-PSRepository -Name 'PSGallery' -InstallationPolicy Trusted
+              }
+            displayName: Trust PSGallery
+
+          - pwsh: |
+              if (-not (Get-Module -ListAvailable -Name Pester)) {
+                Write-Host "Installing Pester module..."
+                Install-Module Pester -Scope CurrentUser -Force -AllowClobber -SkipPublisherCheck | Out-Null
+              }
+            displayName: Install Pester
+
+          - pwsh: |
+              ./scripts/Tests/Run-Tests.ps1 -Quick
+            displayName: Run tests
+
+  - stage: SecurityValidation
+    displayName: Security Validation
+    dependsOn: HostedTests
+    condition: and(succeeded(), eq(variables['EnableSecurityScans'], 'true'))
+    jobs:
+      - job: CoverityAndBlackDuck
+        displayName: Coverity And Black Duck
+        timeoutInMinutes: '180'
+        pool:
+          name: $(SecurityPoolName)
+        variables:
+          - group: BlackDuck on Polaris
+        steps:
+          - checkout: self
+            fetchDepth: '0'
+
+          - checkout: Templates
+            fetchDepth: '1'
+
+          - pwsh: |
+              $ueCommand = Get-Command UE -ErrorAction SilentlyContinue
+              if (-not $ueCommand) {
+                throw 'UE command is not available on this agent. Use a self-hosted Windows agent with AVEVA Unified Engineering installed.'
+              }
+
+              $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+              if (-not (Test-Path -Path $vswhere)) {
+                throw 'vswhere.exe is not available on this agent. Install Visual Studio Build Tools or Visual Studio.'
+              }
+            displayName: Validate agent prerequisites
+
+          - pwsh: |
+              ./scripts/Setup-UECustomizationEnvironment.ps1
+            displayName: Prepare UE customization environment
+
+          - pwsh: |
+              ./scripts/Build-AddIns.ps1 -Directory templates -Configuration Release
+              ./scripts/Build-AddIns.ps1 -Directory Examples -Configuration Release
+            displayName: Build add-in projects
+
+          - pwsh: |
+              $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+              $msbuildPath = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
+
+              if (-not $msbuildPath) {
+                throw 'MSBuild.exe could not be located with vswhere.'
+              }
+
+              $solutions = Get-ChildItem -Path $env:BUILD_SOURCESDIRECTORY -Recurse -Filter *.sln -File |
+                Where-Object {
+                  $_.FullName -like "*\\Examples\\*" -or $_.FullName -like "*\\templates\\*"
+                } |
+                Sort-Object -Property FullName
+
+              if (-not $solutions) {
+                throw 'No solution files were found under Examples or templates.'
+              }
+
+              $branchName = "$env:BUILD_SOURCEBRANCH" -replace '^refs/heads/', ''
+              $commitDate = ([DateTime](git -C $env:BUILD_SOURCESDIRECTORY log -1 --format=%ci)).ToString('o')
+
+              $cleanCommands = foreach ($solution in $solutions) {
+                "    - shell: ['$msbuildPath', '$($solution.FullName)', '/t:Clean', '/p:Configuration=Release']"
+              }
+
+              $buildCommands = foreach ($solution in $solutions) {
+                "    - shell: ['$msbuildPath', '$($solution.FullName)', '/t:Build', '/p:Configuration=Release']"
+              }
+
+              $polarisContent = @(
+                'version: 1'
+                'project:'
+                "  name: $env:BUILD_REPOSITORY_NAME"
+                "  branch: $branchName"
+                "  projectDir: $env:BUILD_SOURCESDIRECTORY"
+                '  revision:'
+                "    name: $env:BUILD_SOURCEVERSION"
+                "    date: $commitDate"
+                'capture:'
+                '  build:'
+                '    cleanCommands:'
+                $cleanCommands
+                '    buildCommands:'
+                $buildCommands
+                'analyze:'
+                '  mode: central'
+                'install:'
+                '  coverity:'
+                "    version: $(CoverityCliVersion)"
+                'serverUrl: https://osisoft.cop.blackduck.com'
+              ) -join "`n"
+
+              $polarisPath = Join-Path $env:PIPELINE_WORKSPACE 'polaris.yml'
+              $polarisContent | Out-File -FilePath $polarisPath -Encoding ascii -Force
+              Get-Content -Path $polarisPath
+            displayName: Generate polaris.yml
+
+          - task: Cache@2
+            displayName: Restore Coverity CLI cache
+            inputs:
+              key: CoverityCLI | $(CoverityCliVersion) | v1
+              path: $(Pipeline.Workspace)\Coverity-CLI
+              cacheHitVar: COVERITY_CLI_RESTORED
+
+          - pwsh: |
+              $toolPath = "$(Pipeline.Workspace)\Coverity-CLI"
+              if (-not (Test-Path -Path $toolPath)) {
+                New-Item -ItemType Directory -Path $toolPath | Out-Null
+              }
+            displayName: Ensure Coverity CLI folder
+
+          - task: BlackduckCoverityOnPolaris@2
+            displayName: Coverity scan
+            inputs:
+              polarisService: $(CoverityServiceConnection)
+              polarisCommand: >
+                -c $(Pipeline.Workspace)\polaris.yml
+                analyze
+                -w
+            env:
+              AZURE_DEVOPS_EXT_PAT: $(System.AccessToken)
+              POLARIS_HOME: $(Pipeline.Workspace)\Coverity-CLI
+
+          - publish: $(Build.SourcesDirectory)\.blackduck
+            artifact: Coverity
+            displayName: Publish Coverity artifacts
+            condition: always()
+
+          - pwsh: |
+              if ($env:BUILD_REASON -eq 'PullRequest' -and $env:SYSTEM_PULLREQUEST_PULLREQUESTID) {
+                $versionName = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)"
+              }
+              else {
+                $branchName = $env:BUILD_SOURCEBRANCHNAME -replace '[^A-Za-z0-9._-]', '-'
+                $versionName = "$branchName-$($env:BUILD_BUILDID)"
+              }
+
+              Write-Host "##vso[task.setvariable variable=BlackDuckProjectVersion]$versionName"
+              Write-Host "Black Duck project version: $versionName"
+            displayName: Calculate Black Duck version
+
+          - task: ArchiveFiles@2
+            displayName: Archive sources and build outputs
+            inputs:
+              rootFolderOrFile: $(Build.SourcesDirectory)
+              includeRootFolder: true
+              archiveType: zip
+              archiveFile: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
+              replaceExistingArchive: true
+
+          - task: BlackDuckDetectTask@10
+            displayName: Black Duck scan
+            inputs:
+              BlackDuckScaService: $(BlackDuckServiceConnection)
+              DetectVersion: latest
+              DetectFolder: $(Pipeline.Workspace)\detect
+              DetectArguments: |
+                --detect.project.name=$(Build.Repository.Name)
+                --detect.project.version.name=$(BlackDuckProjectVersion)
+                --detect.project.group.name=$(BlackDuckGroup)
+                --detect.source.path=$(Build.SourcesDirectory)
+                --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)\blackduck-input.zip
+                --detect.cleanup=true
+                --detect.output.path=$(Build.ArtifactStagingDirectory)\blackduck-logs
+                --detect.detector.search.depth=10
+                --detect.timeout=1800
+                --detect.wait.for.results=true
+                --detect.wait.for.results.timeout=6000000
+                --logging.level.detect=DEBUG
+                --detect.diagnostic=true
+
+          - publish: $(Build.ArtifactStagingDirectory)\blackduck-logs
+            artifact: BlackDuckLogs
+            displayName: Publish Black Duck logs
+            condition: always()
+
+          - pwsh: |
+              $outputPath = Join-Path $env:PIPELINE_WORKSPACE 'BlackDuckComponentNotices.txt'
+              & "$(Pipeline.Workspace)\Templates\scripts\BlackDuck\Generate-BlackDuckNotice.ps1" `
+                -ProjectName "$(Build.Repository.Name)" `
+                -ProjectVersion "$(BlackDuckProjectVersion)" `
+                -OutputPath $outputPath
+            displayName: Generate Black Duck NOTICE
+            condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+            env:
+              BlackduckToken: $(BLACKDUCK_ACCESS_TOKEN)
+
+          - publish: $(Pipeline.Workspace)\BlackDuckComponentNotices.txt
+            artifact: BlackDuckNotice
+            displayName: Publish Black Duck NOTICE
+            condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
