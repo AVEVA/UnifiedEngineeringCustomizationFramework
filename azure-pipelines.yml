@@ -19,8 +19,8 @@ resources:
 
 variables:
   - template: variables.yml@Templates
-  # - name: HostedVmImage
-  #   value: windows-latest
+  - name: HostedVmImage
+    value: windows-latest
   # - name: SecurityPoolName
   #   value: Technology UE Validation
   - name: CoverityServiceConnection
@@ -51,14 +51,14 @@ stages:
     jobs:
       - job: Pester
         displayName: Pester
-        # pool:
-        #   vmImage: $(HostedVmImage)
-        container: mcr.microsoft.com/dotnet/sdk:9.0
         pool:
-          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
-          demands:
-            - ImageOverride -equals ubuntu-latest
-            - WorkFolder -equals /mnt/storage/sdc/storage          
+          vmImage: $(HostedVmImage)
+        # container: mcr.microsoft.com/dotnet/sdk:9.0
+        # pool:
+        #   name: Dabacon-Products-Microsoft-Hosted-Ubuntu
+        #   demands:
+        #     - ImageOverride -equals ubuntu-latest
+        #     - WorkFolder -equals /mnt/storage/sdc/storage          
         steps:
           - checkout: self
             fetchDepth: "0"
@@ -108,14 +108,16 @@ stages:
       - job: CoverityAndBlackDuck
         displayName: Coverity And Black Duck
         timeoutInMinutes: "180"
+        pool:
+          vmImage: $(HostedVmImage)
         # pool:
         #   name: $(SecurityPoolName)
-        container: mcr.microsoft.com/dotnet/sdk:9.0
-        pool:
-          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
-          demands:
-            - ImageOverride -equals ubuntu-latest
-            - WorkFolder -equals /mnt/storage/sdc/storage        
+        # container: mcr.microsoft.com/dotnet/sdk:9.0
+        # pool:
+        #   name: Dabacon-Products-Microsoft-Hosted-Ubuntu
+        #   demands:
+        #     - ImageOverride -equals ubuntu-latest
+        #     - WorkFolder -equals /mnt/storage/sdc/storage        
         variables:
           - group: BlackDuck on Polaris
         steps:
