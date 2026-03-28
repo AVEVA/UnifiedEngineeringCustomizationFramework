@@ -4,7 +4,8 @@
 # so its checks surface back into GitHub pull requests targeting main.
 #
 # The hosted test stage can run immediately.
-# The security stage is disabled by default until the Technology project has:
+# The security stage runs on CI builds from main or when doBuildAnalysis=true.
+# The Technology project still needs:
 # - a self-hosted Windows pool with UE installed and MSBuild available
 # - service connections named `Coverity on Polaris` and `BlackDuckScanner`
 # - a variable group named `BlackDuck on Polaris` exposing BLACKDUCK_ACCESS_TOKEN
@@ -22,8 +23,6 @@ variables:
     value: windows-latest
   - name: SecurityPoolName
     value: Technology UE Validation
-  - name: EnableSecurityScans
-    value: 'false'
   - name: CoverityServiceConnection
     value: Coverity on Polaris
   - name: BlackDuckServiceConnection
@@ -41,7 +40,7 @@ trigger:
       - main
 
 pr:
-  autoCancel: 'true'
+  autoCancel: "true"
   branches:
     include:
       - main
@@ -56,7 +55,7 @@ stages:
           vmImage: $(HostedVmImage)
         steps:
           - checkout: self
-            fetchDepth: '0'
+            fetchDepth: "0"
 
           - pwsh: |
               Write-Host "PowerShell version: $($PSVersionTable.PSVersion)"
@@ -91,21 +90,28 @@ stages:
   - stage: SecurityValidation
     displayName: Security Validation
     dependsOn: HostedTests
-    condition: and(succeeded(), eq(variables['EnableSecurityScans'], 'true'))
+    condition: |
+      and(
+        succeeded(),
+        or(
+          eq(variables['Build.SourceBranch'], 'refs/heads/main'),
+          eq(variables['doBuildAnalysis'], 'true')
+        )
+      )
     jobs:
       - job: CoverityAndBlackDuck
         displayName: Coverity And Black Duck
-        timeoutInMinutes: '180'
+        timeoutInMinutes: "180"
         pool:
           name: $(SecurityPoolName)
         variables:
           - group: BlackDuck on Polaris
         steps:
           - checkout: self
-            fetchDepth: '0'
+            fetchDepth: "0"
 
           - checkout: Templates
-            fetchDepth: '1'
+            fetchDepth: "1"
 
           - pwsh: |
               $ueCommand = Get-Command UE -ErrorAction SilentlyContinue
@@ -147,6 +153,11 @@ stages:
               }
 
               $branchName = "$env:BUILD_SOURCEBRANCH" -replace '^refs/heads/', ''
+              $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
+              $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
+                ? "@$($templatesBranch)" `
+                : ''
+              $polarisBranch = "$branchName$templatesPostfix"
               $commitDate = ([DateTime](git -C $env:BUILD_SOURCESDIRECTORY log -1 --format=%ci)).ToString('o')
 
               $cleanCommands = foreach ($solution in $solutions) {
@@ -161,7 +172,7 @@ stages:
                 'version: 1'
                 'project:'
                 "  name: $env:BUILD_REPOSITORY_NAME"
-                "  branch: $branchName"
+                "  branch: $polarisBranch"
                 "  projectDir: $env:BUILD_SOURCESDIRECTORY"
                 '  revision:'
                 "    name: $env:BUILD_SOURCEVERSION"
@@ -199,83 +210,90 @@ stages:
               }
             displayName: Ensure Coverity CLI folder
 
-          - task: BlackduckCoverityOnPolaris@2
-            displayName: Coverity scan
-            inputs:
-              polarisService: $(CoverityServiceConnection)
-              polarisCommand: >
-                -c $(Pipeline.Workspace)\polaris.yml
-                analyze
-                -w
-            env:
-              AZURE_DEVOPS_EXT_PAT: $(System.AccessToken)
-              POLARIS_HOME: $(Pipeline.Workspace)\Coverity-CLI
+          # - task: BlackduckCoverityOnPolaris@2
+          #   displayName: Coverity scan
+          #   inputs:
+          #     polarisService: $(CoverityServiceConnection)
+          #     polarisCommand: >
+          #       -c $(Pipeline.Workspace)\polaris.yml
+          #       analyze
+          #       -w
+          #   env:
+          #     AZURE_DEVOPS_EXT_PAT: $(System.AccessToken)
+          #     POLARIS_HOME: $(Pipeline.Workspace)\Coverity-CLI
 
-          - publish: $(Build.SourcesDirectory)\.blackduck
-            artifact: Coverity
-            displayName: Publish Coverity artifacts
-            condition: always()
+          # - publish: $(Build.SourcesDirectory)\.blackduck
+          #   artifact: Coverity
+          #   displayName: Publish Coverity artifacts
+          #   condition: always()
 
-          - pwsh: |
-              if ($env:BUILD_REASON -eq 'PullRequest' -and $env:SYSTEM_PULLREQUEST_PULLREQUESTID) {
-                $versionName = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)"
-              }
-              else {
-                $branchName = $env:BUILD_SOURCEBRANCHNAME -replace '[^A-Za-z0-9._-]', '-'
-                $versionName = "$branchName-$($env:BUILD_BUILDID)"
-              }
+          # - pwsh: |
+          #     $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
+          #     $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
+          #       ? "@$($templatesBranch)" `
+          #       : ''
 
-              Write-Host "##vso[task.setvariable variable=BlackDuckProjectVersion]$versionName"
-              Write-Host "Black Duck project version: $versionName"
-            displayName: Calculate Black Duck version
+          #     if ($env:BUILD_REASON -eq 'PullRequest' -and $env:SYSTEM_PULLREQUEST_PULLREQUESTID) {
+          #       $versionName = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)"
+          #     }
+          #     else {
+          #       $branchName = $env:BUILD_SOURCEBRANCHNAME -replace '[^A-Za-z0-9._-]', '-'
+          #       $versionName = "$branchName-$($env:BUILD_BUILDID)"
+          #     }
 
-          - task: ArchiveFiles@2
-            displayName: Archive sources and build outputs
-            inputs:
-              rootFolderOrFile: $(Build.SourcesDirectory)
-              includeRootFolder: true
-              archiveType: zip
-              archiveFile: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
-              replaceExistingArchive: true
+          #     $versionName = "$versionName$templatesPostfix"
 
-          - task: BlackDuckDetectTask@10
-            displayName: Black Duck scan
-            inputs:
-              BlackDuckScaService: $(BlackDuckServiceConnection)
-              DetectVersion: latest
-              DetectFolder: $(Pipeline.Workspace)\detect
-              DetectArguments: |
-                --detect.project.name=$(Build.Repository.Name)
-                --detect.project.version.name=$(BlackDuckProjectVersion)
-                --detect.project.group.name=$(BlackDuckGroup)
-                --detect.source.path=$(Build.SourcesDirectory)
-                --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)\blackduck-input.zip
-                --detect.cleanup=true
-                --detect.output.path=$(Build.ArtifactStagingDirectory)\blackduck-logs
-                --detect.detector.search.depth=10
-                --detect.timeout=1800
-                --detect.wait.for.results=true
-                --detect.wait.for.results.timeout=6000000
-                --logging.level.detect=DEBUG
-                --detect.diagnostic=true
+          #     Write-Host "##vso[task.setvariable variable=BlackDuckProjectVersion]$versionName"
+          #     Write-Host "Black Duck project version: $versionName"
+          #   displayName: Calculate Black Duck version
 
-          - publish: $(Build.ArtifactStagingDirectory)\blackduck-logs
-            artifact: BlackDuckLogs
-            displayName: Publish Black Duck logs
-            condition: always()
+          # - task: ArchiveFiles@2
+          #   displayName: Archive sources and build outputs
+          #   inputs:
+          #     rootFolderOrFile: $(Build.SourcesDirectory)
+          #     includeRootFolder: true
+          #     archiveType: zip
+          #     archiveFile: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
+          #     replaceExistingArchive: true
 
-          - pwsh: |
-              $outputPath = Join-Path $env:PIPELINE_WORKSPACE 'BlackDuckComponentNotices.txt'
-              & "$(Pipeline.Workspace)\Templates\scripts\BlackDuck\Generate-BlackDuckNotice.ps1" `
-                -ProjectName "$(Build.Repository.Name)" `
-                -ProjectVersion "$(BlackDuckProjectVersion)" `
-                -OutputPath $outputPath
-            displayName: Generate Black Duck NOTICE
-            condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
-            env:
-              BlackduckToken: $(BLACKDUCK_ACCESS_TOKEN)
+          # - task: BlackDuckDetectTask@10
+          #   displayName: Black Duck scan
+          #   inputs:
+          #     BlackDuckScaService: $(BlackDuckServiceConnection)
+          #     DetectVersion: latest
+          #     DetectFolder: $(Pipeline.Workspace)\detect
+          #     DetectArguments: |
+          #       --detect.project.name=$(Build.Repository.Name)
+          #       --detect.project.version.name=$(BlackDuckProjectVersion)
+          #       --detect.project.group.name=$(BlackDuckGroup)
+          #       --detect.source.path=$(Build.SourcesDirectory)
+          #       --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)\blackduck-input.zip
+          #       --detect.cleanup=true
+          #       --detect.output.path=$(Build.ArtifactStagingDirectory)\blackduck-logs
+          #       --detect.detector.search.depth=10
+          #       --detect.timeout=1800
+          #       --detect.wait.for.results=true
+          #       --detect.wait.for.results.timeout=6000000
+          #       --logging.level.detect=DEBUG
+          #       --detect.diagnostic=true
 
-          - publish: $(Pipeline.Workspace)\BlackDuckComponentNotices.txt
-            artifact: BlackDuckNotice
-            displayName: Publish Black Duck NOTICE
-            condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+          # - publish: $(Build.ArtifactStagingDirectory)\blackduck-logs
+          #   artifact: BlackDuckLogs
+          #   displayName: Publish Black Duck logs
+          #   condition: always()
+
+          # - pwsh: |
+          #     $outputPath = Join-Path $env:PIPELINE_WORKSPACE 'BlackDuckComponentNotices.txt'
+          #     & "$(Pipeline.Workspace)\Templates\scripts\BlackDuck\Generate-BlackDuckNotice.ps1" `
+          #       -ProjectName "$(Build.Repository.Name)" `
+          #       -ProjectVersion "$(BlackDuckProjectVersion)" `
+          #       -OutputPath $outputPath
+          #   displayName: Generate Black Duck NOTICE
+          #   condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+          #   env:
+          #     BlackduckToken: $(BLACKDUCK_ACCESS_TOKEN)
+
+          # - publish: $(Pipeline.Workspace)\BlackDuckComponentNotices.txt
+          #   artifact: BlackDuckNotice
+          #   displayName: Publish Black Duck NOTICE
+          #   condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
