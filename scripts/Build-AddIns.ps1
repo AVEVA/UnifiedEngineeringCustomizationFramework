@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory = $false)]
     [string]$Directory = "source",
     [string]$Configuration = "Debug",
-    [switch]$SkipPostBuildEvent
+    [switch]$SkipPostBuildEvent,
+    [switch]$Rebuild
 )
 
 $ErrorActionPreference = "Stop"
@@ -42,6 +43,10 @@ foreach ($proj in $projects) {
         '-clp:Summary'
         '-nologo'
     )
+
+    if ($Rebuild) {
+        $buildArgs += '-t:Rebuild'
+    }
 
     if ($SkipPostBuildEvent) {
         $buildArgs += '-p:RunPostBuildEvent=Never'

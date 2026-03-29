@@ -5,7 +5,8 @@ param(
     [string[]]$Directory = @('Examples'),
     [string]$Configuration = 'Release',
     [string]$ShimProjectsPath,
-    [string]$ShimOutputPath
+    [string]$ShimOutputPath,
+    [switch]$Rebuild
 )
 
 $ErrorActionPreference = 'Stop'
@@ -30,7 +31,19 @@ if (-not $projects) {
 
 foreach ($project in $projects) {
     Write-Host ("Building shim assembly: {0}" -f $project.Name) -ForegroundColor Cyan
-    dotnet build $project.FullName -c $Configuration -nologo
+    $shimBuildArgs = @(
+        'build'
+        $project.FullName
+        '-c'
+        $Configuration
+        '-nologo'
+    )
+
+    if ($Rebuild) {
+        $shimBuildArgs += '-t:Rebuild'
+    }
+
+    dotnet @shimBuildArgs
     if ($LASTEXITCODE -ne 0) {
         throw ("Shim build failed: {0}" -f $project.FullName)
     }
@@ -58,7 +71,7 @@ try {
 
     foreach ($targetDirectory in $targetDirectories) {
         Write-Host ("Compiling with fake UE references: {0}" -f $targetDirectory) -ForegroundColor Yellow
-        & $buildScriptPath -Directory $targetDirectory -Configuration $Configuration -SkipPostBuildEvent
+        & $buildScriptPath -Directory $targetDirectory -Configuration $Configuration -SkipPostBuildEvent -Rebuild:$Rebuild
         if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
         }
