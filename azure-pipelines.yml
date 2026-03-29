@@ -22,7 +22,7 @@ resources:
 parameters:
   - name: EnableSecurityValidation
     type: string
-    default: 'false'
+    default: "false"
 
 variables:
   - template: variables.yml@Templates
@@ -65,7 +65,7 @@ stages:
         #   name: Dabacon-Products-Microsoft-Hosted-Ubuntu
         #   demands:
         #     - ImageOverride -equals ubuntu-latest
-        #     - WorkFolder -equals /mnt/storage/sdc/storage          
+        #     - WorkFolder -equals /mnt/storage/sdc/storage
         steps:
           - checkout: self
             fetchDepth: "0"
@@ -117,7 +117,7 @@ stages:
         #   name: Dabacon-Products-Microsoft-Hosted-Ubuntu
         #   demands:
         #     - ImageOverride -equals ubuntu-latest
-        #     - WorkFolder -equals /mnt/storage/sdc/storage        
+        #     - WorkFolder -equals /mnt/storage/sdc/storage
         steps:
           - checkout: self
             fetchDepth: "0"
@@ -148,7 +148,7 @@ stages:
               )
 
               $buildCommands = @(
-                "    - shell: ['$pwshPath', '-NoProfile', '-File', '$fakeCompileScriptPath', '-Directory', 'templates,Examples', '-Configuration', 'Release']"
+                "    - shell: ['$pwshPath', '-NoProfile', '-File', '$fakeCompileScriptPath', '-Directory', 'templates,Examples', '-Configuration', 'Release', '-Rebuild']"
               )
 
               $polarisContent = @(
