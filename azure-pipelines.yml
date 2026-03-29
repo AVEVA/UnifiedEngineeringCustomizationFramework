@@ -4,7 +4,8 @@
 # so its checks surface back into GitHub pull requests targeting main.
 #
 # The hosted test stage can run immediately.
-# The security stage runs on CI builds from main or when doBuildAnalysis=true.
+# The security stage remains opt-in until the Technology project has a UE-capable
+# self-hosted Windows pool or the lane is rewritten into a hosted-compatible flow.
 # Templates is consumed from a Technology fork to avoid cross-project checkout permissions.
 # The Technology project still needs:
 # - a self-hosted Windows pool with UE installed and MSBuild available
@@ -22,6 +23,8 @@ variables:
   - template: variables.yml@Templates
   - name: HostedVmImage
     value: windows-latest
+  - name: EnableSecurityValidation
+    value: 'false'
   # - name: SecurityPoolName
   #   value: Technology UE Validation
   - name: CoverityServiceConnection
@@ -97,14 +100,7 @@ stages:
   - stage: SecurityValidation
     displayName: Security Validation
     dependsOn: HostedTests
-    condition: |
-      and(
-        succeeded(),
-        or(
-          eq(variables['Build.SourceBranch'], 'refs/heads/main'),
-          eq(variables['doBuildAnalysis'], 'true')
-        )
-      )
+    condition: and(succeeded(), eq(variables['EnableSecurityValidation'], 'true'))
     jobs:
       - job: CoverityAndBlackDuck
         displayName: Coverity And Black Duck
