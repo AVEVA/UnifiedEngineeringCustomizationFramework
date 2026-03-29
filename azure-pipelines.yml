@@ -126,13 +126,13 @@ stages:
             fetchDepth: "1"
 
           - pwsh: |
-              ./scripts/Invoke-FakeUECompile.ps1 -Directory templates,Examples -Configuration Release
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
+              & (Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
             displayName: Build template and example projects with fake UE references
-            workingDirectory: $(Build.Repository.LocalPath)
 
           - pwsh: |
               $pwshPath = (Get-Command pwsh -ErrorAction Stop).Source
-              $repoRoot = $env:BUILD_REPOSITORY_LOCALPATH
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
               $fakeCompileScriptPath = Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1'
 
               $branchName = "$env:BUILD_SOURCEBRANCH" -replace '^refs/heads/', ''
