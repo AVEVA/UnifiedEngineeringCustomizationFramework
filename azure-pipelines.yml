@@ -128,10 +128,12 @@ stages:
           - pwsh: |
               ./scripts/Invoke-FakeUECompile.ps1 -Directory templates,Examples -Configuration Release
             displayName: Build template and example projects with fake UE references
+            workingDirectory: $(Build.Repository.LocalPath)
 
           - pwsh: |
               $pwshPath = (Get-Command pwsh -ErrorAction Stop).Source
-              $fakeCompileScriptPath = Join-Path $env:BUILD_SOURCESDIRECTORY 'scripts\Invoke-FakeUECompile.ps1'
+              $repoRoot = $env:BUILD_REPOSITORY_LOCALPATH
+              $fakeCompileScriptPath = Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1'
 
               $branchName = "$env:BUILD_SOURCEBRANCH" -replace '^refs/heads/', ''
               $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
@@ -139,7 +141,7 @@ stages:
                 ? "@$($templatesBranch)" `
                 : ''
               $polarisBranch = "$branchName$templatesPostfix"
-              $commitDate = ([DateTime](git -C $env:BUILD_SOURCESDIRECTORY log -1 --format=%ci)).ToString('o')
+              $commitDate = ([DateTime](git -C $repoRoot log -1 --format=%ci)).ToString('o')
 
               $cleanCommands = @(
                 "    - shell: ['$pwshPath', '-NoProfile', '-Command', 'Write-Host fake-clean-step']"
@@ -154,7 +156,7 @@ stages:
                 'project:'
                 "  name: $env:BUILD_REPOSITORY_NAME"
                 "  branch: $polarisBranch"
-                "  projectDir: $env:BUILD_SOURCESDIRECTORY"
+                "  projectDir: $repoRoot"
                 '  revision:'
                 "    name: $env:BUILD_SOURCEVERSION"
                 "    date: $commitDate"
