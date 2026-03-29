@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>PMLNet</AssemblyName>
+    <RootNamespace>PMLNet</RootNamespace>
+  </PropertyGroup>
+</Project>
