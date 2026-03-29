@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Microsoft.Web.WebView2.Core</AssemblyName>
+    <RootNamespace>Microsoft.Web.WebView2.Core</RootNamespace>
+  </PropertyGroup>
+</Project>

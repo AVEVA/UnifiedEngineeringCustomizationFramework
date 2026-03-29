@@ -17,7 +17,7 @@ namespace Aveva.Core.Samples
         /// <summary>
         /// The flexible explorer.
         /// </summary>
-        private FlexibleExplorer.FlexibleExplorer _flexibleExplorer;
+        private global::Aveva.Core.FlexibleExplorer.FlexibleExplorer _flexibleExplorer;
 
         /// <summary>
         /// The dependency resolver.
@@ -134,7 +134,7 @@ namespace Aveva.Core.Samples
         /// <returns>
         /// A FlexibleExplorer.
         /// </returns>
-        private FlexibleExplorer.FlexibleExplorer InitialiseFlexibleExplorer(string xmlFileName)
+        private global::Aveva.Core.FlexibleExplorer.FlexibleExplorer InitialiseFlexibleExplorer(string xmlFileName)
         {
             if (_flexibleExplorer != null)
             {
@@ -142,7 +142,7 @@ namespace Aveva.Core.Samples
             }
             else
             {
-                _flexibleExplorer = new FlexibleExplorer.FlexibleExplorer(_dependencyResolver, null, true);
+                _flexibleExplorer = new global::Aveva.Core.FlexibleExplorer.FlexibleExplorer(_dependencyResolver, null, true);
 
                 _flexibleExplorer.Dock = DockStyle.Fill;
                 _flexibleExplorer.BorderStyle = BorderStyle.FixedSingle;

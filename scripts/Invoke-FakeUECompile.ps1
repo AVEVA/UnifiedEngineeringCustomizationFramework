@@ -58,7 +58,7 @@ try {
 
     foreach ($targetDirectory in $targetDirectories) {
         Write-Host ("Compiling with fake UE references: {0}" -f $targetDirectory) -ForegroundColor Yellow
-        & $buildScriptPath -Directory $targetDirectory -Configuration $Configuration
+        & $buildScriptPath -Directory $targetDirectory -Configuration $Configuration -SkipPostBuildEvent
         if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
         }

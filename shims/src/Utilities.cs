@@ -6,8 +6,18 @@ namespace Aveva.Core.Utilities.Messaging
     {
     }
 
+    public class PdmsError
+    {
+        public string MessageText()
+        {
+            return string.Empty;
+        }
+    }
+
     public class PdmsException : Exception
     {
+        public PdmsError Error { get; } = new PdmsError();
+
         public PdmsException()
         {
         }

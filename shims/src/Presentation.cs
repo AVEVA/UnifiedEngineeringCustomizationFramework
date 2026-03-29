@@ -1,5 +1,9 @@
 using System;
+using System.Collections;
+using System.Windows.Forms;
+using Aveva.ApplicationFramework.Presentation;
 using Aveva.Core.Database;
+using Aveva.Core.PMLNet;
 
 namespace Aveva.Core.Presentation
 {
@@ -64,6 +68,74 @@ namespace Aveva.Core.Presentation
         public static void RaiseChanges()
         {
             Changes?.Invoke(null, new DbChangesEventArgs());
+        }
+    }
+
+    public class NetDataSource
+    {
+        public NetDataSource(string tableName, Hashtable attributes, Hashtable titles, Hashtable items)
+        {
+        }
+    }
+
+    public class NetGridControl : Control
+    {
+        public bool allGridEvents { get; set; }
+
+        public bool ColumnExcelFilter { get; set; }
+
+        public bool ColumnSummaries { get; set; }
+
+        public bool EditableGrid { get; set; }
+
+        public bool ErrorIcon { get; set; }
+
+        public bool ExtendLastColumn { get; set; }
+
+        public bool FixedHeaders { get; set; }
+
+        public bool FixedRows { get; set; }
+
+        public int GridHeight { get; set; }
+
+        public bool HeaderSort { get; set; }
+
+        public bool HideGroupByBox { get; set; }
+
+        public bool OutlookGroupStyle { get; set; }
+
+        public bool RowAddDeleteGrid { get; set; }
+
+        public bool ScrollSelectedRowToView { get; set; }
+
+        public bool SingleRowSelection { get; set; }
+
+        public bool Updates { get; set; }
+
+        public MenuTool PopupMenu { get; set; }
+
+        public MenuTool PopupMenuHeader { get; set; }
+
+        public event PMLNetDelegate.PMLNetEventHandler AfterSelectChange;
+
+        public void BindToDataSource(NetDataSource dataSource)
+        {
+        }
+
+        public void setNameColumnImage()
+        {
+        }
+
+        public void saveGridToExcel(string path)
+        {
+        }
+
+        public void printPreview()
+        {
+        }
+
+        public void setRowColor(double row, string colour)
+        {
         }
     }
 }

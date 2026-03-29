@@ -38,6 +38,7 @@ namespace Aveva.Core.Database
         public static readonly DbAttribute POS = new DbAttribute(nameof(POS));
         public static readonly DbAttribute ORI = new DbAttribute(nameof(ORI));
         public static readonly DbAttribute FLNN = new DbAttribute(nameof(FLNN));
+        public static readonly DbAttribute FLNM = new DbAttribute(nameof(FLNM));
         public static readonly DbAttribute AREA = new DbAttribute(nameof(AREA));
         public static readonly DbAttribute CREF = new DbAttribute(nameof(CREF));
         public static readonly DbAttribute ISNAME = new DbAttribute(nameof(ISNAME));
@@ -191,6 +192,11 @@ namespace Aveva.Core.Database
         public string GetAsString(DbAttribute attribute)
         {
             return string.Empty;
+        }
+
+        public DbAttribute[] GetAttributes()
+        {
+            return Array.Empty<DbAttribute>();
         }
 
         public void Copy(DbElement element)

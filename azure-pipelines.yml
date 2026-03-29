@@ -123,8 +123,8 @@ stages:
             fetchDepth: "1"
 
           - pwsh: |
-              ./scripts/Invoke-FakeUECompile.ps1 -Directory Examples -Configuration Release
-            displayName: Build example projects with fake UE references
+              ./scripts/Invoke-FakeUECompile.ps1 -Directory templates,Examples -Configuration Release
+            displayName: Build template and example projects with fake UE references
 
           - pwsh: |
               $pwshPath = (Get-Command pwsh -ErrorAction Stop).Source
@@ -143,7 +143,7 @@ stages:
               )
 
               $buildCommands = @(
-                "    - shell: ['$pwshPath', '-NoProfile', '-File', '$fakeCompileScriptPath', '-Directory', 'Examples', '-Configuration', 'Release']"
+                "    - shell: ['$pwshPath', '-NoProfile', '-File', '$fakeCompileScriptPath', '-Directory', 'templates,Examples', '-Configuration', 'Release']"
               )
 
               $polarisContent = @(

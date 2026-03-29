@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory = $false)]
     [string]$Directory = "source",
-    [string]$Configuration = "Debug"
+    [string]$Configuration = "Debug",
+    [switch]$SkipPostBuildEvent
 )
 
 $ErrorActionPreference = "Stop"
@@ -33,7 +34,21 @@ if (-not $projects) {
 $failed = @()
 foreach ($proj in $projects) {
     Write-Host "--- Building $($proj.FullName) ---" -ForegroundColor Cyan
-    dotnet build $proj.FullName -c $Configuration -clp:Summary -nologo
+    $buildArgs = @(
+        'build'
+        $proj.FullName
+        '-c'
+        $Configuration
+        '-clp:Summary'
+        '-nologo'
+    )
+
+    if ($SkipPostBuildEvent) {
+        $buildArgs += '-p:RunPostBuildEvent=Never'
+        $buildArgs += '-p:PostBuildEvent='
+    }
+
+    dotnet @buildArgs
     if ($LASTEXITCODE -ne 0) {
         $failed += $proj.FullName
     }

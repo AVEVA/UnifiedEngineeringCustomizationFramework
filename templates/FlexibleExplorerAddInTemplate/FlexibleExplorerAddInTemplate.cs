@@ -2,6 +2,7 @@
 using Aveva.ApplicationFramework;
 using Aveva.ApplicationFramework.Presentation;
 using Aveva.Core.Database;
+using Aveva.Core.Presentation;
 
 namespace Aveva.Core.Samples
 {
