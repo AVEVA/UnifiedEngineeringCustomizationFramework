@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Aveva.Core.Geometry</AssemblyName>
+    <RootNamespace>Aveva.Core.Geometry</RootNamespace>
+  </PropertyGroup>
+</Project>

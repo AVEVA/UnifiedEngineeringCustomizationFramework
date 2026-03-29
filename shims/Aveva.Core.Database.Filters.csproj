@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Aveva.Core.Database.Filters</AssemblyName>
+    <RootNamespace>Aveva.Core.Database.Filters</RootNamespace>
+  </PropertyGroup>
+</Project>

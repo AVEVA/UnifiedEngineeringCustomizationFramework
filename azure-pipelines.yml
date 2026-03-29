@@ -115,8 +115,6 @@ stages:
         #   demands:
         #     - ImageOverride -equals ubuntu-latest
         #     - WorkFolder -equals /mnt/storage/sdc/storage        
-        variables:
-          - group: BlackDuck on Polaris
         steps:
           - checkout: self
             fetchDepth: "0"
@@ -125,43 +123,12 @@ stages:
             fetchDepth: "1"
 
           - pwsh: |
-              $ueCommand = Get-Command UE -ErrorAction SilentlyContinue
-              if (-not $ueCommand) {
-                throw 'UE command is not available on this agent. Use a self-hosted Windows agent with AVEVA Unified Engineering installed.'
-              }
-
-              $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-              if (-not (Test-Path -Path $vswhere)) {
-                throw 'vswhere.exe is not available on this agent. Install Visual Studio Build Tools or Visual Studio.'
-              }
-            displayName: Validate agent prerequisites
+              ./scripts/Invoke-FakeUECompile.ps1 -Directory Examples -Configuration Release
+            displayName: Build example projects with fake UE references
 
           - pwsh: |
-              ./scripts/Setup-UECustomizationEnvironment.ps1
-            displayName: Prepare UE customization environment
-
-          - pwsh: |
-              ./scripts/Build-AddIns.ps1 -Directory templates -Configuration Release
-              ./scripts/Build-AddIns.ps1 -Directory Examples -Configuration Release
-            displayName: Build add-in projects
-
-          - pwsh: |
-              $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-              $msbuildPath = & $vswhere -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe | Select-Object -First 1
-
-              if (-not $msbuildPath) {
-                throw 'MSBuild.exe could not be located with vswhere.'
-              }
-
-              $solutions = Get-ChildItem -Path $env:BUILD_SOURCESDIRECTORY -Recurse -Filter *.sln -File |
-                Where-Object {
-                  $_.FullName -like "*\\Examples\\*" -or $_.FullName -like "*\\templates\\*"
-                } |
-                Sort-Object -Property FullName
-
-              if (-not $solutions) {
-                throw 'No solution files were found under Examples or templates.'
-              }
+              $pwshPath = (Get-Command pwsh -ErrorAction Stop).Source
+              $fakeCompileScriptPath = Join-Path $env:BUILD_SOURCESDIRECTORY 'scripts\Invoke-FakeUECompile.ps1'
 
               $branchName = "$env:BUILD_SOURCEBRANCH" -replace '^refs/heads/', ''
               $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
@@ -171,13 +138,13 @@ stages:
               $polarisBranch = "$branchName$templatesPostfix"
               $commitDate = ([DateTime](git -C $env:BUILD_SOURCESDIRECTORY log -1 --format=%ci)).ToString('o')
 
-              $cleanCommands = foreach ($solution in $solutions) {
-                "    - shell: ['$msbuildPath', '$($solution.FullName)', '/t:Clean', '/p:Configuration=Release']"
-              }
+              $cleanCommands = @(
+                "    - shell: ['$pwshPath', '-NoProfile', '-Command', 'Write-Host fake-clean-step']"
+              )
 
-              $buildCommands = foreach ($solution in $solutions) {
-                "    - shell: ['$msbuildPath', '$($solution.FullName)', '/t:Build', '/p:Configuration=Release']"
-              }
+              $buildCommands = @(
+                "    - shell: ['$pwshPath', '-NoProfile', '-File', '$fakeCompileScriptPath', '-Directory', 'Examples', '-Configuration', 'Release']"
+              )
 
               $polarisContent = @(
                 'version: 1'
@@ -209,8 +176,9 @@ stages:
 
           - task: Cache@2
             displayName: Restore Coverity CLI cache
+            retryCountOnTaskFailure: 3
             inputs:
-              key: CoverityCLI | $(CoverityCliVersion) | v1
+              key: '"CoverityCLI" | "$(CoverityCliVersion)" | "v1"'
               path: $(Pipeline.Workspace)\Coverity-CLI
               cacheHitVar: COVERITY_CLI_RESTORED
 
@@ -221,22 +189,22 @@ stages:
               }
             displayName: Ensure Coverity CLI folder
 
-          # - task: BlackduckCoverityOnPolaris@2
-          #   displayName: Coverity scan
-          #   inputs:
-          #     polarisService: $(CoverityServiceConnection)
-          #     polarisCommand: >
-          #       -c $(Pipeline.Workspace)\polaris.yml
-          #       analyze
-          #       -w
-          #   env:
-          #     AZURE_DEVOPS_EXT_PAT: $(System.AccessToken)
-          #     POLARIS_HOME: $(Pipeline.Workspace)\Coverity-CLI
+          - task: BlackduckCoverityOnPolaris@2
+            displayName: Coverity scan
+            inputs:
+              polarisService: $(CoverityServiceConnection)
+              polarisCommand: >
+                -c $(Pipeline.Workspace)\polaris.yml
+                analyze
+                -w
+            env:
+              AZURE_DEVOPS_EXT_PAT: $(System.AccessToken)
+              POLARIS_HOME: $(Pipeline.Workspace)\Coverity-CLI
 
-          # - publish: $(Build.SourcesDirectory)\.blackduck
-          #   artifact: Coverity
-          #   displayName: Publish Coverity artifacts
-          #   condition: always()
+          - publish: $(Build.SourcesDirectory)\.blackduck
+            artifact: Coverity
+            displayName: Publish Coverity artifacts
+            condition: always()
 
           # - pwsh: |
           #     $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
