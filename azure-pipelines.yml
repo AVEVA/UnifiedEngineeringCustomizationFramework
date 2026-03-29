@@ -19,12 +19,15 @@ resources:
       name: Technology/Templates
       ref: refs/heads/main
 
+parameters:
+  - name: EnableSecurityValidation
+    type: string
+    default: 'false'
+
 variables:
   - template: variables.yml@Templates
   - name: HostedVmImage
     value: windows-latest
-  - name: EnableSecurityValidation
-    value: 'false'
   # - name: SecurityPoolName
   #   value: Technology UE Validation
   - name: CoverityServiceConnection
@@ -100,7 +103,7 @@ stages:
   - stage: SecurityValidation
     displayName: Security Validation
     dependsOn: HostedTests
-    condition: and(succeeded(), eq(variables['EnableSecurityValidation'], 'true'))
+    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
       - job: CoverityAndBlackDuck
         displayName: Coverity And Black Duck
