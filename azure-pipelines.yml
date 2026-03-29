@@ -206,7 +206,7 @@ stages:
               AZURE_DEVOPS_EXT_PAT: $(System.AccessToken)
               POLARIS_HOME: $(Pipeline.Workspace)\Coverity-CLI
 
-          - publish: $(Build.SourcesDirectory)\.blackduck
+          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\.blackduck
             artifact: Coverity
             displayName: Publish Coverity artifacts
             condition: always()
