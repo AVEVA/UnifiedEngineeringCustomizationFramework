@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Aveva.Core.Presentation</AssemblyName>
+    <RootNamespace>Aveva.Core.Presentation</RootNamespace>
+  </PropertyGroup>
+</Project>

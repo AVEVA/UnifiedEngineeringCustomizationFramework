@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>StartUp</AssemblyName>
+    <RootNamespace>StartUp</RootNamespace>
+  </PropertyGroup>
+</Project>

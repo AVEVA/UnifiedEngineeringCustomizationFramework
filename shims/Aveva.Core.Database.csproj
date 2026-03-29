@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>Aveva.Core.Database</AssemblyName>
+    <RootNamespace>Aveva.Core.Database</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="src\ApplicationFrameworkPresentation.cs" />
+    <Compile Include="src\Database.cs" />
+    <Compile Include="src\Filters.cs" />
+    <Compile Include="src\Geometry.cs" />
+    <Compile Include="src\Presentation.cs" />
+    <Compile Include="src\Utilities.cs" />
+    <Compile Include="src\Clasher.cs" />
+  </ItemGroup>
+</Project>
