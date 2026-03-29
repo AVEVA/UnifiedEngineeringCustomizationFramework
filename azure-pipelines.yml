@@ -5,6 +5,7 @@
 #
 # The hosted test stage can run immediately.
 # The security stage runs on CI builds from main or when doBuildAnalysis=true.
+# Templates is consumed from a Technology fork to avoid cross-project checkout permissions.
 # The Technology project still needs:
 # - a self-hosted Windows pool with UE installed and MSBuild available
 # - service connections named `Coverity on Polaris` and `BlackDuckScanner`
@@ -14,7 +15,7 @@ resources:
   repositories:
     - repository: Templates
       type: git
-      name: Dabacon Products/Templates
+      name: Technology/Templates
       ref: refs/heads/main
 
 variables:
