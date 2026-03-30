@@ -49,6 +49,7 @@ The UE Customization Manager agent:
 - **Explains workflows** - Helps you understand the proper sequence of operations
 - **Validates operations** - Warns about destructive operations and validates parameters
 - **Troubleshoots issues** - Provides context-aware assistance based on README documentation
+- **Explains hosted validation** - Understands the fake-compile, shim, and hosted security-validation path used in CI
 - **Launches UE** - Can start AVEVA Unified Engineering when requested
 - **Manages the lifecycle** - From initial setup through add-in creation to final cleanup
 
@@ -111,6 +112,12 @@ You can interact with the agent using natural language in the GitHub Copilot cha
 @ue-customization-manager The script says the environment doesn't exist
 
 @ue-customization-manager What files will be deleted if I run Clear?
+
+@ue-customization-manager Why did hosted security validation fail?
+
+@ue-customization-manager How does fake compile work for templates and Examples?
+
+@ue-customization-manager Why did a local pmllib folder appear after building a PML template?
 ```
 
 ### Benefits of Using the Agent
