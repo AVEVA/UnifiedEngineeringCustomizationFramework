@@ -358,9 +358,11 @@ stages:
               $matchedProject = $allProjects | Where-Object { $_.name -eq $projectName }
 
               if (-not $matchedProject) {
+                Write-Host "Project '$projectName' not found in Black Duck."
                 Write-Host "##vso[task.setvariable variable=ProjectExists]false"
                 Write-Host "##vso[task.setvariable variable=ProjectExists;isOutput=true]false"
-                exit 0
+                Write-Host "##vso[task.logissue type=error]Black Duck project '$projectName' must exist before the scan runs. Create it or grant the scanner access to the existing project."
+                exit 1
               }
 
               $projectId = $matchedProject._meta.href.Split('/')[-1]
@@ -378,6 +380,7 @@ stages:
       - job: BlackDuckClone
         displayName: BlackDuck Clone
         dependsOn: BlackDuckInitialisation
+        condition: and(succeeded(), eq(dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'], 'true'))
         timeoutInMinutes: "10"
         pool:
           name: Technology-Microsoft-Hosted-Ubuntu
@@ -441,7 +444,7 @@ stages:
         dependsOn:
           - BlackDuckInitialisation
           - BlackDuckClone
-        condition: succeededOrFailed()
+        condition: and(succeeded(), eq(dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'], 'true'))
         timeoutInMinutes: "120"
         pool:
           name: Technology-Microsoft-Hosted-Windows
@@ -562,7 +565,7 @@ stages:
         dependsOn:
           - BlackDuckInitialisation
           - BlackDuckClone
-        condition: and(succeededOrFailed(), ${{ eq(parameters.EnableUbuntuBlackDuckComparison, 'true') }})
+        condition: and(succeeded(), eq(dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'], 'true'), ${{ eq(parameters.EnableUbuntuBlackDuckComparison, 'true') }})
         timeoutInMinutes: "120"
         pool:
           name: Technology-Microsoft-Hosted-Ubuntu
