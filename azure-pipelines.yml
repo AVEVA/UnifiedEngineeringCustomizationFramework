@@ -606,6 +606,53 @@ stages:
               Write-Host "Created archive at $archivePath"
             displayName: Archive sources and build outputs (Ubuntu)
 
+          - pwsh: |
+              $diagnosticPath = "$(Build.ArtifactStagingDirectory)/blackduck-network-ubuntu.txt"
+              $targets = @(
+                'detect.blackduck.com',
+                'aveva.app.blackduck.com'
+              )
+
+              $lines = New-Object System.Collections.Generic.List[string]
+
+              foreach ($target in $targets) {
+                $lines.Add("=== $target ===")
+
+                try {
+                  $addresses = [System.Net.Dns]::GetHostAddresses($target) | ForEach-Object { $_.IPAddressToString }
+                  $lines.Add("DNS: $($addresses -join ', ')")
+                }
+                catch {
+                  $lines.Add("DNS ERROR: $($_.Exception.Message)")
+                }
+
+                try {
+                  $pingOutput = & ping -c 2 $target 2>&1
+                  $lines.Add('PING:')
+                  foreach ($line in $pingOutput) {
+                    $lines.Add([string]$line)
+                  }
+                }
+                catch {
+                  $lines.Add("PING ERROR: $($_.Exception.Message)")
+                }
+
+                try {
+                  $response = Invoke-WebRequest -Uri ("https://{0}" -f $target) -Method Head -SkipHttpErrorCheck -TimeoutSec 30
+                  $lines.Add("HTTPS: StatusCode=$($response.StatusCode)")
+                }
+                catch {
+                  $lines.Add("HTTPS ERROR: $($_.Exception.Message)")
+                }
+
+                $lines.Add('')
+              }
+
+              Set-Content -LiteralPath $diagnosticPath -Value $lines -Encoding utf8
+              Get-Content -LiteralPath $diagnosticPath
+            displayName: Diagnose Black Duck network reachability (Ubuntu)
+            condition: always()
+
           - task: BlackDuckDetectTask@10
             displayName: Black Duck scan (Ubuntu)
             retryCountOnTaskFailure: 3
@@ -637,6 +684,7 @@ stages:
               $paths = @{
                 HasBlackDuckLogsUbuntu = Test-Path -LiteralPath (Join-Path $artifactStaging 'blackduck-logs-ubuntu')
                 HasBlackDuckInputUbuntu = Test-Path -LiteralPath (Join-Path $artifactStaging 'blackduck-input-ubuntu.zip')
+                HasBlackDuckNetworkDiagnosticsUbuntu = Test-Path -LiteralPath (Join-Path $artifactStaging 'blackduck-network-ubuntu.txt')
               }
 
               foreach ($entry in $paths.GetEnumerator()) {
@@ -656,6 +704,11 @@ stages:
             artifact: BlackDuckInputUbuntu
             displayName: Publish Black Duck input archive (Ubuntu)
             condition: and(always(), eq(variables.HasBlackDuckInputUbuntu, 'true'))
+
+          - publish: $(Build.ArtifactStagingDirectory)/blackduck-network-ubuntu.txt
+            artifact: BlackDuckNetworkDiagnosticsUbuntu
+            displayName: Publish Black Duck network diagnostics (Ubuntu)
+            condition: and(always(), eq(variables.HasBlackDuckNetworkDiagnosticsUbuntu, 'true'))
 
   - stage: BuildWithShims
     displayName: Build With Shims
