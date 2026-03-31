@@ -128,17 +128,17 @@ stages:
             displayName: Show .NET SDK info
 
           - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
               & (Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
             displayName: Build template and example projects with fake UE references
 
           - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
               $paths = @{
                 HasShimSources = Test-Path -LiteralPath (Join-Path $repoRoot 'shims')
-                HasShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot 'shims\shim-projects.psd1')
-                HasGeneratedShimProjects = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp\generated-shims')
-                HasShimAssemblies = Test-Path -LiteralPath (Join-Path $repoRoot 'shims\artifacts\Release')
+                HasShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot 'shims/shim-projects.psd1')
+                HasGeneratedShimProjects = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-shims')
+                HasShimAssemblies = Test-Path -LiteralPath (Join-Path $repoRoot 'shims/artifacts/Release')
               }
 
               foreach ($entry in $paths.GetEnumerator()) {
@@ -149,30 +149,30 @@ stages:
             displayName: Detect shim artifacts
             condition: always()
 
-          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\shims
+          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/shims
             artifact: ShimSources
             displayName: Publish shim sources
             condition: and(always(), eq(variables.HasShimSources, 'true'))
 
-          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\shims\shim-projects.psd1
+          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/shims/shim-projects.psd1
             artifact: ShimManifest
             displayName: Publish shim manifest
             condition: and(always(), eq(variables.HasShimManifest, 'true'))
 
-          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\.tmp\generated-shims
+          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/.tmp/generated-shims
             artifact: GeneratedShimProjects
             displayName: Publish generated shim project files
             condition: and(always(), eq(variables.HasGeneratedShimProjects, 'true'))
 
-          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\shims\artifacts\Release
+          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/shims/artifacts/Release
             artifact: ShimAssemblies
             displayName: Publish compiled shim assemblies
             condition: and(always(), eq(variables.HasShimAssemblies, 'true'))
 
           - pwsh: |
               $pwshPath = (Get-Command pwsh -ErrorAction Stop).Source
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
-              $fakeCompileScriptPath = Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1'
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              $fakeCompileScriptPath = Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1'
 
               $branchName = "$env:BUILD_SOURCEBRANCH" -replace '^refs/heads/', ''
               $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
@@ -223,11 +223,11 @@ stages:
             retryCountOnTaskFailure: 3
             inputs:
               key: "\"CoverityCLI\" | \"$(CoverityCliVersion)\" | \"v1\""
-              path: $(Pipeline.Workspace)\Coverity-CLI
+              path: $(Pipeline.Workspace)/Coverity-CLI
               cacheHitVar: COVERITY_CLI_RESTORED
 
           - pwsh: |
-              $toolPath = "$(Pipeline.Workspace)\Coverity-CLI"
+              $toolPath = "$(Pipeline.Workspace)/Coverity-CLI"
               if (-not (Test-Path -Path $toolPath)) {
                 New-Item -ItemType Directory -Path $toolPath | Out-Null
               }
@@ -238,12 +238,12 @@ stages:
             inputs:
               polarisService: Coverity on Polaris
               polarisCommand: >
-                -c $(Pipeline.Workspace)\polaris.yml
+                -c $(Pipeline.Workspace)/polaris.yml
                 analyze
                 -w
             env:
               AZURE_DEVOPS_EXT_PAT: $(System.AccessToken)
-              POLARIS_HOME: $(Pipeline.Workspace)\Coverity-CLI
+              POLARIS_HOME: $(Pipeline.Workspace)/Coverity-CLI
 
           - pwsh: |
               $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
@@ -268,10 +268,10 @@ stages:
           - task: ArchiveFiles@2
             displayName: Archive sources and build outputs
             inputs:
-              rootFolderOrFile: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework
+              rootFolderOrFile: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework
               includeRootFolder: true
               archiveType: zip
-              archiveFile: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
+              archiveFile: $(Build.ArtifactStagingDirectory)/blackduck-input.zip
               replaceExistingArchive: true
               verbose: true
 
@@ -281,15 +281,15 @@ stages:
             inputs:
               BlackDuckScaService: BlackDuckScanner
               DetectVersion: latest
-              DetectFolder: $(Pipeline.Workspace)\detect
+              DetectFolder: $(Pipeline.Workspace)/detect
               DetectArguments: |
                 --detect.project.name=$(Build.Repository.Name)
                 --detect.project.version.name=$(BlackDuckProjectVersion)
                 --detect.project.group.name=DabaconProductsGroup
-                --detect.source.path=$(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework
-                --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)\blackduck-input.zip
+                --detect.source.path=$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework
+                --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)/blackduck-input.zip
                 --detect.cleanup=true
-                --detect.output.path=$(Build.ArtifactStagingDirectory)\blackduck-logs
+                --detect.output.path=$(Build.ArtifactStagingDirectory)/blackduck-logs
                 --detect.detector.search.depth=10
                 --detect.detector.search.continue=true
                 --detect.blackduck.signature.scanner.upload.source.mode=true
@@ -303,7 +303,7 @@ stages:
                 --detect.wait.for.results.timeout=6000000
 
           - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
               $artifactStaging = $env:BUILD_ARTIFACTSTAGINGDIRECTORY
               $paths = @{
                 HasCoverityArtifacts = Test-Path -LiteralPath (Join-Path $repoRoot '.blackduck')
@@ -319,17 +319,17 @@ stages:
             displayName: Detect security artifacts
             condition: always()
 
-          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\.blackduck
+          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/.blackduck
             artifact: Coverity
             displayName: Publish Coverity artifacts
             condition: and(always(), eq(variables.HasCoverityArtifacts, 'true'))
 
-          - publish: $(Build.ArtifactStagingDirectory)\blackduck-logs
+          - publish: $(Build.ArtifactStagingDirectory)/blackduck-logs
             artifact: BlackDuckLogs
             displayName: Publish Black Duck logs
             condition: and(always(), eq(variables.HasBlackDuckLogs, 'true'))
 
-          - publish: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
+          - publish: $(Build.ArtifactStagingDirectory)/blackduck-input.zip
             artifact: BlackDuckInput
             displayName: Publish Black Duck input archive
             condition: and(always(), eq(variables.HasBlackDuckInput, 'true'))
