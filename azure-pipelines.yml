@@ -115,9 +115,15 @@ stages:
           - pwsh: |
               $dotnetRoot = Join-Path $env:PIPELINE_WORKSPACE 'dotnet'
               $installScript = Join-Path $env:PIPELINE_WORKSPACE 'dotnet-install.ps1'
+              $processArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant()
+              $dotnetArchitecture = switch ($processArchitecture) {
+                'x64' { 'x64' }
+                'arm64' { 'arm64' }
+                default { throw "Unsupported .NET install architecture: $processArchitecture" }
+              }
 
               Invoke-WebRequest -Uri 'https://dot.net/v1/dotnet-install.ps1' -OutFile $installScript
-              & $installScript -Channel '9.0' -InstallDir $dotnetRoot
+              & $installScript -Channel '9.0' -Architecture $dotnetArchitecture -InstallDir $dotnetRoot
 
               Write-Host "##vso[task.prependpath]$dotnetRoot"
               Write-Host "##vso[task.setvariable variable=DOTNET_ROOT]$dotnetRoot"
