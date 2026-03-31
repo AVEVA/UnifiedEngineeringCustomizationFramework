@@ -40,6 +40,45 @@ $resolvedGeneratedShimProjectsPath = [System.IO.Path]::GetFullPath($GeneratedShi
 $shimDirectoryBuildPropsPath = Join-Path $resolvedShimProjectsPath 'Directory.Build.props'
 $buildScriptPath = Join-Path $PSScriptRoot 'Build-AddIns.ps1'
 
+function Ensure-NetFrameworkReferenceAssemblies {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$WorkspaceRoot
+    )
+
+    $packageId = 'Microsoft.NETFramework.ReferenceAssemblies.net481'
+    $packageVersion = '1.0.3'
+    $packageRoot = Join-Path $WorkspaceRoot '.tmp\netfx-reference-assemblies'
+    $packageDir = Join-Path $packageRoot "$packageId.$packageVersion"
+    $packageArchive = Join-Path $packageRoot "$packageId.$packageVersion.nupkg"
+    $referenceDir = Join-Path $packageDir 'build\.NETFramework\v4.8.1'
+    $frameworkRoot = Join-Path $packageDir 'build\'
+
+    if (-not (Test-Path -LiteralPath $referenceDir)) {
+        $null = New-Item -ItemType Directory -Path $packageRoot -Force
+
+        $packageUrl = "https://www.nuget.org/api/v2/package/$packageId/$packageVersion"
+        Write-Host ("Downloading .NET Framework reference assemblies from {0}" -f $packageUrl) -ForegroundColor Cyan
+        Invoke-WebRequest -Uri $packageUrl -OutFile $packageArchive
+
+        if (Test-Path -LiteralPath $packageDir) {
+            Remove-Item -LiteralPath $packageDir -Recurse -Force
+        }
+
+        Expand-Archive -Path $packageArchive -DestinationPath $packageDir -Force
+    }
+
+    if (-not (Test-Path -LiteralPath $referenceDir)) {
+        throw "Reference assembly directory not found after package extraction: $referenceDir"
+    }
+
+    return [PSCustomObject]@{
+        FrameworkPathOverride = $referenceDir
+        TargetFrameworkRootPath = $frameworkRoot
+    }
+}
+
 $shimManifest = Import-PowerShellDataFile -Path $resolvedShimManifestPath
 $shimProjects = if ($shimManifest.ContainsKey('Projects')) {
     $shimManifest.Projects
@@ -120,6 +159,8 @@ foreach ($project in $projects) {
 
 $resolvedShimOutputPath = (Resolve-Path $ShimOutputPath).Path
 $previousReferencePath = $env:UNIFIED_ENGINEERING_REFERENCE_PATH
+$previousFrameworkPathOverride = $env:FrameworkPathOverride
+$previousTargetFrameworkRootPath = $env:TargetFrameworkRootPath
 $targetDirectories = foreach ($entry in $Directory) {
     foreach ($candidate in ($entry -split ',')) {
         $trimmed = $candidate.Trim().Trim([char[]]@("'", '"'))
@@ -131,6 +172,14 @@ $targetDirectories = foreach ($entry in $Directory) {
 
 try {
     $env:UNIFIED_ENGINEERING_REFERENCE_PATH = $resolvedShimOutputPath
+
+    if (-not $IsWindows) {
+        $netFrameworkReferences = Ensure-NetFrameworkReferenceAssemblies -WorkspaceRoot $repoRoot
+        $env:FrameworkPathOverride = $netFrameworkReferences.FrameworkPathOverride
+        $env:TargetFrameworkRootPath = $netFrameworkReferences.TargetFrameworkRootPath
+
+        Write-Host ("Using .NET Framework reference assemblies from: {0}" -f $env:FrameworkPathOverride) -ForegroundColor Yellow
+    }
 
     if ($env:TF_BUILD) {
         Write-Host ("##vso[task.setvariable variable=UNIFIED_ENGINEERING_REFERENCE_PATH]{0}" -f $resolvedShimOutputPath)
@@ -154,5 +203,19 @@ finally {
     }
     else {
         $env:UNIFIED_ENGINEERING_REFERENCE_PATH = $previousReferencePath
+    }
+
+    if ([string]::IsNullOrWhiteSpace($previousFrameworkPathOverride)) {
+        Remove-Item Env:FrameworkPathOverride -ErrorAction SilentlyContinue
+    }
+    else {
+        $env:FrameworkPathOverride = $previousFrameworkPathOverride
+    }
+
+    if ([string]::IsNullOrWhiteSpace($previousTargetFrameworkRootPath)) {
+        Remove-Item Env:TargetFrameworkRootPath -ErrorAction SilentlyContinue
+    }
+    else {
+        $env:TargetFrameworkRootPath = $previousTargetFrameworkRootPath
     }
 }
