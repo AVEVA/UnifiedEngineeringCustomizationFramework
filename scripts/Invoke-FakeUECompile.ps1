@@ -1,5 +1,8 @@
 #Requires -Version 7.0
 
+# Builds compile-only shim assemblies for hosted validation and Coverity capture.
+# This is a CI-focused path; developers with a real UE installation should use the normal UE references.
+
 [CmdletBinding()]
 param(
     [string[]]$Directory = @('Examples'),
@@ -24,7 +27,7 @@ if (-not $ShimManifestPath) {
 }
 
 if (-not $GeneratedShimProjectsPath) {
-    $GeneratedShimProjectsPath = Join-Path $ShimProjectsPath 'generated'
+    $GeneratedShimProjectsPath = Join-Path $repoRoot '.tmp\generated-shims'
 }
 
 if (-not $ShimOutputPath) {
@@ -34,6 +37,7 @@ if (-not $ShimOutputPath) {
 $resolvedShimProjectsPath = (Resolve-Path $ShimProjectsPath).Path
 $resolvedShimManifestPath = (Resolve-Path $ShimManifestPath).Path
 $resolvedGeneratedShimProjectsPath = [System.IO.Path]::GetFullPath($GeneratedShimProjectsPath)
+$shimDirectoryBuildPropsPath = Join-Path $resolvedShimProjectsPath 'Directory.Build.props'
 $buildScriptPath = Join-Path $PSScriptRoot 'Build-AddIns.ps1'
 
 $shimManifest = Import-PowerShellDataFile -Path $resolvedShimManifestPath
@@ -66,14 +70,20 @@ foreach ($projectEntry in $shimProjects.GetEnumerator()) {
 
     $projectLines = [System.Collections.Generic.List[string]]::new()
     $projectLines.Add('<Project Sdk="Microsoft.NET.Sdk">')
+    $projectLines.Add(('  <Import Project="{0}" />' -f $shimDirectoryBuildPropsPath.Replace('&', '&amp;')))
     $projectLines.Add('  <PropertyGroup>')
     $projectLines.Add("    <AssemblyName>$projectName</AssemblyName>")
     $projectLines.Add("    <RootNamespace>$rootNamespace</RootNamespace>")
     $projectLines.Add('  </PropertyGroup>')
 
     if ($projectConfig.ContainsKey('CompileInclude')) {
+        $compileIncludePath = [string]$projectConfig.CompileInclude
+        if (-not [System.IO.Path]::IsPathRooted($compileIncludePath)) {
+            $compileIncludePath = [System.IO.Path]::GetFullPath((Join-Path $resolvedShimProjectsPath $compileIncludePath))
+        }
+
         $projectLines.Add('  <ItemGroup>')
-        $projectLines.Add(('    <Compile Include="{0}" />' -f $projectConfig.CompileInclude))
+        $projectLines.Add(('    <Compile Include="{0}" />' -f $compileIncludePath.Replace('&', '&amp;')))
         $projectLines.Add('  </ItemGroup>')
     }
 
