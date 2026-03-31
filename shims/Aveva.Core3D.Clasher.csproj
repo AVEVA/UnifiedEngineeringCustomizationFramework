@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <AssemblyName>Aveva.Core3D.Clasher</AssemblyName>
-    <RootNamespace>Aveva.Core3D.Clasher</RootNamespace>
-  </PropertyGroup>
-</Project>

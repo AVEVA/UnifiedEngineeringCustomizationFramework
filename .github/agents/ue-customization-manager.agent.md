@@ -266,9 +266,9 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 **Key components**:
 
 - [`azure-pipelines.yml`](../../azure-pipelines.yml): Contains the hosted test lane and the optional hosted security-validation lane.
-- [`scripts/Invoke-FakeUECompile.ps1`](../../scripts/Invoke-FakeUECompile.ps1): Builds compile-only shim assemblies and compiles `templates/` and `Examples/` against them.
+- [`scripts/Invoke-FakeUECompile.ps1`](../../scripts/Invoke-FakeUECompile.ps1): Generates shim project files from `shims/shim-projects.psd1`, builds compile-only shim assemblies, and compiles `templates/` and `Examples/` against them.
 - [`scripts/Build-AddIns.ps1`](../../scripts/Build-AddIns.ps1): Supports `-SkipPostBuildEvent` and `-Rebuild` for deterministic compile-only builds.
-- [`shims/`](../../shims): Contains compile-only UE API stand-ins used for hosted validation and Coverity capture.
+- [`shims/`](../../shims): Contains compile-only UE API stand-ins used for hosted validation and Coverity capture, plus the `shim-projects.psd1` manifest used to generate shim project files at build time.
 
 **Important notes**:
 

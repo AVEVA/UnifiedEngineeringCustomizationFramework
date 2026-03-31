@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <AssemblyName>Aveva.Core.Utilities</AssemblyName>
-    <RootNamespace>Aveva.Core.Utilities</RootNamespace>
-  </PropertyGroup>
-</Project>
