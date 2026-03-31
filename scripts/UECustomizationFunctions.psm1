@@ -808,20 +808,38 @@ function Invoke-EnvironmentCleanup {
 
             $excludeDirs = @('bin', 'obj', '.vs', 'logs', 'log')
             $excludeFiles = @('*.user', '*.suo', '*.rsuser', '*.userprefs', '*.pdb', '*.ipdb', '*.iobj', '*.obj', '*.pch', '*.log', '*.tlog', '*.tmp', '*.cache', '*.ilk')
-            $xdArgs = $excludeDirs | ForEach-Object { '/XD', $_ }
-            $xfArgs = $excludeFiles | ForEach-Object { '/XF', $_ }
-            $robocopyArgs = @($sourceTemplateDir, $targetAddinDir, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/R:2', '/W:1') + $xdArgs + $xfArgs
-            & robocopy @robocopyArgs | Out-Null
-            $rc = $LASTEXITCODE
-            if ($rc -ge 8) {
-                $exception = [System.InvalidOperationException]::new("Robocopy failed with exit code $rc while copying template.")
-                $errorRecord = [System.Management.Automation.ErrorRecord]::new(
-                    $exception,
-                    'RobocopyFailed',
-                    [System.Management.Automation.ErrorCategory]::InvalidOperation,
-                    $rc
-                )
-                $PSCmdlet.ThrowTerminatingError($errorRecord)
+            $robocopyCommand = Get-Command -Name 'robocopy' -ErrorAction SilentlyContinue
+            if ($robocopyCommand) {
+                $xdArgs = $excludeDirs | ForEach-Object { '/XD', $_ }
+                $xfArgs = $excludeFiles | ForEach-Object { '/XF', $_ }
+                $robocopyArgs = @($sourceTemplateDir, $targetAddinDir, '/E', '/NFL', '/NDL', '/NJH', '/NJS', '/NC', '/NS', '/R:2', '/W:1') + $xdArgs + $xfArgs
+                & $robocopyCommand.Source @robocopyArgs | Out-Null
+                $rc = $LASTEXITCODE
+                if ($rc -ge 8) {
+                    $exception = [System.InvalidOperationException]::new("Robocopy failed with exit code $rc while copying template.")
+                    $errorRecord = [System.Management.Automation.ErrorRecord]::new(
+                        $exception,
+                        'RobocopyFailed',
+                        [System.Management.Automation.ErrorCategory]::InvalidOperation,
+                        $rc
+                    )
+                    $PSCmdlet.ThrowTerminatingError($errorRecord)
+                }
+            }
+            else {
+                Copy-Item -Path $sourceTemplateDir -Destination $targetAddinDir -Recurse -Force
+
+                foreach ($excludedDir in $excludeDirs) {
+                    Get-ChildItem -Path $targetAddinDir -Directory -Recurse -Force -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Name -eq $excludedDir } |
+                        Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+                }
+
+                foreach ($excludedPattern in $excludeFiles) {
+                    Get-ChildItem -Path $targetAddinDir -File -Recurse -Force -ErrorAction SilentlyContinue |
+                        Where-Object { $_.Name -like $excludedPattern } |
+                        Remove-Item -Force -ErrorAction SilentlyContinue
+                }
             }
 
             $itemsToRename = Get-ChildItem -Path $targetAddinDir -Recurse -Force | Where-Object { $_.Name -like "*$Template*" }
