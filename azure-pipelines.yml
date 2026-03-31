@@ -608,7 +608,7 @@ stages:
 
           - task: BlackDuckDetectTask@10
             displayName: Black Duck scan (Ubuntu)
-            retryCountOnTaskFailure: 0
+            retryCountOnTaskFailure: 3
             inputs:
               BlackDuckScaService: BlackDuckScanner
               DetectVersion: latest
