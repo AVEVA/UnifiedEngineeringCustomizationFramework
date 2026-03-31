@@ -92,175 +92,11 @@ stages:
               ./scripts/Tests/Run-Tests.ps1 -Quick
             displayName: Run tests
 
-  - stage: SecurityValidation
-    displayName: Security Validation
+  - stage: CoverityValidation
+    displayName: Coverity Validation
     dependsOn: HostedTests
     condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
-      - job: BlackDuckInitialisation
-        displayName: BlackDuck Initialise
-        timeoutInMinutes: "10"
-        pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
-          demands:
-            - ImageOverride -equals ubuntu-latest
-            - WorkFolder -equals /mnt/storage/sdc/storage
-        container: mcr.microsoft.com/dotnet/sdk:9.0
-        workspace:
-          clean: all
-        variables:
-          - group: BlackDuck on Polaris
-        steps:
-          - checkout: none
-
-          - pwsh: |
-              $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
-              $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
-                ? "@$($templatesBranch)" `
-                : ''
-
-              $branchVersion = "$env:BUILD_SOURCEBRANCHNAME$templatesPostfix"
-
-              if ($env:BUILD_REASON -eq 'PullRequest' -and $env:SYSTEM_PULLREQUEST_PULLREQUESTID) {
-                $semanticVersion = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)$templatesPostfix"
-                $ubuntuComparisonVersion = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)-ubuntu$templatesPostfix"
-              }
-              else {
-                $branchName = $env:BUILD_SOURCEBRANCHNAME -replace '[^A-Za-z0-9._-]', '-'
-                $semanticVersion = "$branchName-$($env:BUILD_BUILDID)$templatesPostfix"
-                $ubuntuComparisonVersion = "$branchName-$($env:BUILD_BUILDID)-ubuntu$templatesPostfix"
-              }
-
-              Write-Host "##vso[task.setvariable variable=BranchVersion]$branchVersion"
-              Write-Host "##vso[task.setvariable variable=BranchVersion;isOutput=true]$branchVersion"
-              Write-Host "##vso[task.setvariable variable=SemanticVersion]$semanticVersion"
-              Write-Host "##vso[task.setvariable variable=SemanticVersion;isOutput=true]$semanticVersion"
-              Write-Host "##vso[task.setvariable variable=UbuntuComparisonVersion]$ubuntuComparisonVersion"
-              Write-Host "##vso[task.setvariable variable=UbuntuComparisonVersion;isOutput=true]$ubuntuComparisonVersion"
-            displayName: Calculate Black Duck versions
-            name: CalculateVersion
-
-          - pwsh: |
-              $headers = @{
-                Authorization = "token $env:BLACKDUCK_ACCESS_TOKEN"
-                Accept        = 'application/vnd.blackducksoftware.user-4+json'
-              }
-
-              $uri = "$env:BLACKDUCK_URL/api/tokens/authenticate"
-              $response = Invoke-RestMethod -Method POST -Uri $uri -Headers $headers
-
-              Write-Host "##vso[task.setvariable variable=BaseUrl]$env:BLACKDUCK_URL"
-              Write-Host "##vso[task.setvariable variable=BaseUrl;isOutput=true]$env:BLACKDUCK_URL"
-              Write-Host "##vso[task.setvariable variable=BearerToken]$($response.bearerToken)"
-              Write-Host "##vso[task.setvariable variable=BearerToken;isOutput=true]$($response.bearerToken)"
-            displayName: Authenticate to Black Duck
-            name: Authenticate
-            retryCountOnTaskFailure: 3
-            env:
-              BLACKDUCK_URL: https://aveva.app.blackduck.com
-              BLACKDUCK_ACCESS_TOKEN: $(BLACKDUCK_ACCESS_TOKEN)
-
-          - pwsh: |
-              $headers = @{
-                Authorization = "Bearer $env:BearerToken"
-                Accept        = 'application/vnd.blackducksoftware.project-detail-7+json'
-              }
-
-              $projectName = $env:BUILD_REPOSITORY_NAME
-              $limit = 100
-              $offset = 0
-              $allProjects = @()
-
-              do {
-                $uri = "$env:BaseUrl/api/projects?limit=$limit&offset=$offset&q=name:$projectName"
-                $response = Invoke-RestMethod -Method GET -Uri $uri -Headers $headers
-                if ($response.items) {
-                  $allProjects += $response.items
-                }
-                $offset += $limit
-              } while ($offset -lt $response.totalCount)
-
-              $matchedProject = $allProjects | Where-Object { $_.name -eq $projectName }
-
-              if (-not $matchedProject) {
-                Write-Host "##vso[task.setvariable variable=ProjectExists]false"
-                Write-Host "##vso[task.setvariable variable=ProjectExists;isOutput=true]false"
-                exit 0
-              }
-
-              $projectId = $matchedProject._meta.href.Split('/')[-1]
-              Write-Host "##vso[task.setvariable variable=ProjectId]$projectId"
-              Write-Host "##vso[task.setvariable variable=ProjectId;isOutput=true]$projectId"
-              Write-Host "##vso[task.setvariable variable=ProjectExists]true"
-              Write-Host "##vso[task.setvariable variable=ProjectExists;isOutput=true]true"
-            displayName: Get Black Duck project ID
-            name: ProjectId
-            retryCountOnTaskFailure: 3
-            env:
-              BearerToken: $(BearerToken)
-              BaseUrl: $(BaseUrl)
-
-      - job: BlackDuckClone
-        displayName: BlackDuck Clone
-        dependsOn: BlackDuckInitialisation
-        timeoutInMinutes: "10"
-        pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
-          demands:
-            - ImageOverride -equals ubuntu-latest
-            - WorkFolder -equals /mnt/storage/sdc/storage
-        container: mcr.microsoft.com/dotnet/sdk:9.0
-        workspace:
-          clean: all
-        variables:
-          - group: BlackDuck on Polaris
-          - name: BearerToken
-            value: $[ dependencies.BlackDuckInitialisation.outputs['Authenticate.BearerToken'] ]
-          - name: BaseUrl
-            value: $[ dependencies.BlackDuckInitialisation.outputs['Authenticate.BaseUrl'] ]
-          - name: ProjectId
-            value: $[ dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectId'] ]
-          - name: ProjectExists
-            value: $[ dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'] ]
-          - name: BranchVersion
-            value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.BranchVersion'] ]
-          - name: SemanticVersion
-            value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.SemanticVersion'] ]
-          - name: UbuntuComparisonVersion
-            value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.UbuntuComparisonVersion'] ]
-        steps:
-          - checkout: none
-
-          - template: steps/blackduck-clone-version.yml@Templates
-            parameters:
-              BearerToken: $(BearerToken)
-              BaseUrl: $(BaseUrl)
-              ProjectId: $(ProjectId)
-              SourceVersion: main
-              TargetVersion: $(BranchVersion)
-              Phase: DEVELOPMENT
-              RemoveTargetVersion: false
-
-          - template: steps/blackduck-clone-version.yml@Templates
-            parameters:
-              BearerToken: $(BearerToken)
-              BaseUrl: $(BaseUrl)
-              ProjectId: $(ProjectId)
-              SourceVersion: $(BranchVersion)
-              TargetVersion: $(SemanticVersion)
-              Phase: PLANNING
-              RemoveTargetVersion: true
-
-          - template: steps/blackduck-clone-version.yml@Templates
-            parameters:
-              BearerToken: $(BearerToken)
-              BaseUrl: $(BaseUrl)
-              ProjectId: $(ProjectId)
-              SourceVersion: $(BranchVersion)
-              TargetVersion: $(UbuntuComparisonVersion)
-              Phase: PLANNING
-              RemoveTargetVersion: true
-
       - job: CoverityScan
         displayName: Coverity Scan
         timeoutInMinutes: "180"
@@ -431,12 +267,180 @@ stages:
             displayName: Publish Coverity artifacts
             condition: and(always(), eq(variables.HasCoverityArtifacts, 'true'))
 
+  - stage: BlackDuckValidation
+    displayName: Black Duck Validation
+    dependsOn: HostedTests
+    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
+    jobs:
+      - job: BlackDuckInitialisation
+        displayName: BlackDuck Initialise
+        timeoutInMinutes: "10"
+        pool:
+          name: Technology-Microsoft-Hosted-Ubuntu
+          demands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
+        container: mcr.microsoft.com/dotnet/sdk:9.0
+        workspace:
+          clean: all
+        variables:
+          - group: BlackDuck on Polaris
+        steps:
+          - checkout: none
+
+          - pwsh: |
+              $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
+              $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
+                ? "@$($templatesBranch)" `
+                : ''
+
+              $branchVersion = "$env:BUILD_SOURCEBRANCHNAME$templatesPostfix"
+
+              if ($env:BUILD_REASON -eq 'PullRequest' -and $env:SYSTEM_PULLREQUEST_PULLREQUESTID) {
+                $semanticVersion = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)$templatesPostfix"
+                $ubuntuComparisonVersion = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)-ubuntu$templatesPostfix"
+              }
+              else {
+                $branchName = $env:BUILD_SOURCEBRANCHNAME -replace '[^A-Za-z0-9._-]', '-'
+                $semanticVersion = "$branchName-$($env:BUILD_BUILDID)$templatesPostfix"
+                $ubuntuComparisonVersion = "$branchName-$($env:BUILD_BUILDID)-ubuntu$templatesPostfix"
+              }
+
+              Write-Host "##vso[task.setvariable variable=BranchVersion]$branchVersion"
+              Write-Host "##vso[task.setvariable variable=BranchVersion;isOutput=true]$branchVersion"
+              Write-Host "##vso[task.setvariable variable=SemanticVersion]$semanticVersion"
+              Write-Host "##vso[task.setvariable variable=SemanticVersion;isOutput=true]$semanticVersion"
+              Write-Host "##vso[task.setvariable variable=UbuntuComparisonVersion]$ubuntuComparisonVersion"
+              Write-Host "##vso[task.setvariable variable=UbuntuComparisonVersion;isOutput=true]$ubuntuComparisonVersion"
+            displayName: Calculate Black Duck versions
+            name: CalculateVersion
+
+          - pwsh: |
+              $headers = @{
+                Authorization = "token $env:BLACKDUCK_ACCESS_TOKEN"
+                Accept        = 'application/vnd.blackducksoftware.user-4+json'
+              }
+
+              $uri = "$env:BLACKDUCK_URL/api/tokens/authenticate"
+              $response = Invoke-RestMethod -Method POST -Uri $uri -Headers $headers
+
+              Write-Host "##vso[task.setvariable variable=BaseUrl]$env:BLACKDUCK_URL"
+              Write-Host "##vso[task.setvariable variable=BaseUrl;isOutput=true]$env:BLACKDUCK_URL"
+              Write-Host "##vso[task.setvariable variable=BearerToken]$($response.bearerToken)"
+              Write-Host "##vso[task.setvariable variable=BearerToken;isOutput=true]$($response.bearerToken)"
+            displayName: Authenticate to Black Duck
+            name: Authenticate
+            retryCountOnTaskFailure: 3
+            env:
+              BLACKDUCK_URL: https://aveva.app.blackduck.com
+              BLACKDUCK_ACCESS_TOKEN: $(BLACKDUCK_ACCESS_TOKEN)
+
+          - pwsh: |
+              $headers = @{
+                Authorization = "Bearer $env:BearerToken"
+                Accept        = 'application/vnd.blackducksoftware.project-detail-7+json'
+              }
+
+              $projectName = $env:BUILD_REPOSITORY_NAME
+              $limit = 100
+              $offset = 0
+              $allProjects = @()
+
+              do {
+                $uri = "$env:BaseUrl/api/projects?limit=$limit&offset=$offset&q=name:$projectName"
+                $response = Invoke-RestMethod -Method GET -Uri $uri -Headers $headers
+                if ($response.items) {
+                  $allProjects += $response.items
+                }
+                $offset += $limit
+              } while ($offset -lt $response.totalCount)
+
+              $matchedProject = $allProjects | Where-Object { $_.name -eq $projectName }
+
+              if (-not $matchedProject) {
+                Write-Host "##vso[task.setvariable variable=ProjectExists]false"
+                Write-Host "##vso[task.setvariable variable=ProjectExists;isOutput=true]false"
+                exit 0
+              }
+
+              $projectId = $matchedProject._meta.href.Split('/')[-1]
+              Write-Host "##vso[task.setvariable variable=ProjectId]$projectId"
+              Write-Host "##vso[task.setvariable variable=ProjectId;isOutput=true]$projectId"
+              Write-Host "##vso[task.setvariable variable=ProjectExists]true"
+              Write-Host "##vso[task.setvariable variable=ProjectExists;isOutput=true]true"
+            displayName: Get Black Duck project ID
+            name: ProjectId
+            retryCountOnTaskFailure: 3
+            env:
+              BearerToken: $(BearerToken)
+              BaseUrl: $(BaseUrl)
+
+      - job: BlackDuckClone
+        displayName: BlackDuck Clone
+        dependsOn: BlackDuckInitialisation
+        timeoutInMinutes: "10"
+        pool:
+          name: Technology-Microsoft-Hosted-Ubuntu
+          demands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
+        container: mcr.microsoft.com/dotnet/sdk:9.0
+        workspace:
+          clean: all
+        variables:
+          - group: BlackDuck on Polaris
+          - name: BearerToken
+            value: $[ dependencies.BlackDuckInitialisation.outputs['Authenticate.BearerToken'] ]
+          - name: BaseUrl
+            value: $[ dependencies.BlackDuckInitialisation.outputs['Authenticate.BaseUrl'] ]
+          - name: ProjectId
+            value: $[ dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectId'] ]
+          - name: ProjectExists
+            value: $[ dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'] ]
+          - name: BranchVersion
+            value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.BranchVersion'] ]
+          - name: SemanticVersion
+            value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.SemanticVersion'] ]
+          - name: UbuntuComparisonVersion
+            value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.UbuntuComparisonVersion'] ]
+        steps:
+          - checkout: none
+
+          - template: steps/blackduck-clone-version.yml@Templates
+            parameters:
+              BearerToken: $(BearerToken)
+              BaseUrl: $(BaseUrl)
+              ProjectId: $(ProjectId)
+              SourceVersion: main
+              TargetVersion: $(BranchVersion)
+              Phase: DEVELOPMENT
+              RemoveTargetVersion: false
+
+          - template: steps/blackduck-clone-version.yml@Templates
+            parameters:
+              BearerToken: $(BearerToken)
+              BaseUrl: $(BaseUrl)
+              ProjectId: $(ProjectId)
+              SourceVersion: $(BranchVersion)
+              TargetVersion: $(SemanticVersion)
+              Phase: PLANNING
+              RemoveTargetVersion: true
+
+          - template: steps/blackduck-clone-version.yml@Templates
+            parameters:
+              BearerToken: $(BearerToken)
+              BaseUrl: $(BaseUrl)
+              ProjectId: $(ProjectId)
+              SourceVersion: $(BranchVersion)
+              TargetVersion: $(UbuntuComparisonVersion)
+              Phase: PLANNING
+              RemoveTargetVersion: true
+
       - job: BlackDuckScan
         displayName: Black Duck Scan
         dependsOn:
           - BlackDuckInitialisation
           - BlackDuckClone
-          - CoverityScan
         condition: succeededOrFailed()
         timeoutInMinutes: "120"
         pool:
@@ -558,7 +562,6 @@ stages:
         dependsOn:
           - BlackDuckInitialisation
           - BlackDuckClone
-          - CoverityScan
         condition: and(succeededOrFailed(), ${{ eq(parameters.EnableUbuntuBlackDuckComparison, 'true') }})
         timeoutInMinutes: "120"
         pool:
