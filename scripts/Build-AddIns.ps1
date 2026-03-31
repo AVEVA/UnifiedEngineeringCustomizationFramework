@@ -44,6 +44,14 @@ foreach ($proj in $projects) {
         '-nologo'
     )
 
+    if ($env:FrameworkPathOverride) {
+        $buildArgs += "-p:FrameworkPathOverride=$($env:FrameworkPathOverride)"
+    }
+
+    if ($env:TargetFrameworkRootPath) {
+        $buildArgs += "-p:TargetFrameworkRootPath=$($env:TargetFrameworkRootPath)"
+    }
+
     if ($Rebuild) {
         $buildArgs += '-t:Rebuild'
     }
