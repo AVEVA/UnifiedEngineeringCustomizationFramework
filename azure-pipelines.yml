@@ -10,7 +10,6 @@
 # The Technology project still needs:
 # - a self-hosted Windows pool with UE installed and MSBuild available
 # - service connections named `Coverity on Polaris` and `BlackDuckScanner`
-# - a variable group named `BlackDuck on Polaris` exposing BLACKDUCK_ACCESS_TOKEN
 
 resources:
   repositories:
@@ -26,12 +25,9 @@ parameters:
 
 variables:
   - template: variables.yml@Templates
-  - name: CoverityServiceConnection
-    value: Coverity on Polaris
-  - name: BlackDuckServiceConnection
-    value: BlackDuckScanner
-  - name: BlackDuckGroup
-    value: DabaconProductsGroup
+
+
+
   - name: CoverityProjectTeam
     value: .RnD.Polaris.Dabacon-Products.SecurityAdvisors
   - name: CoverityCliVersion
@@ -177,7 +173,7 @@ stages:
             displayName: Restore Coverity CLI cache
             retryCountOnTaskFailure: 3
             inputs:
-              key: '"CoverityCLI" | "$(CoverityCliVersion)" | "v1"'
+              key: "\"CoverityCLI\" | \"$(CoverityCliVersion)\" | \"v1\""
               path: $(Pipeline.Workspace)\Coverity-CLI
               cacheHitVar: COVERITY_CLI_RESTORED
 
@@ -191,7 +187,7 @@ stages:
           - task: BlackduckCoverityOnPolaris@2
             displayName: Coverity scan
             inputs:
-              polarisService: $(CoverityServiceConnection)
+              polarisService: Coverity on Polaris
               polarisCommand: >
                 -c $(Pipeline.Workspace)\polaris.yml
                 analyze
@@ -205,73 +201,74 @@ stages:
             displayName: Publish Coverity artifacts
             condition: always()
 
-          # - pwsh: |
-          #     $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
-          #     $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
-          #       ? "@$($templatesBranch)" `
-          #       : ''
+          - pwsh: |
+              $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
+              $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
+                ? "@$($templatesBranch)" `
+                : ''
 
-          #     if ($env:BUILD_REASON -eq 'PullRequest' -and $env:SYSTEM_PULLREQUEST_PULLREQUESTID) {
-          #       $versionName = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)"
-          #     }
-          #     else {
-          #       $branchName = $env:BUILD_SOURCEBRANCHNAME -replace '[^A-Za-z0-9._-]', '-'
-          #       $versionName = "$branchName-$($env:BUILD_BUILDID)"
-          #     }
+              if ($env:BUILD_REASON -eq 'PullRequest' -and $env:SYSTEM_PULLREQUEST_PULLREQUESTID) {
+                $versionName = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)"
+              }
+              else {
+                $branchName = $env:BUILD_SOURCEBRANCHNAME -replace '[^A-Za-z0-9._-]', '-'
+                $versionName = "$branchName-$($env:BUILD_BUILDID)"
+              }
 
-          #     $versionName = "$versionName$templatesPostfix"
+              $versionName = "$versionName$templatesPostfix"
 
-          #     Write-Host "##vso[task.setvariable variable=BlackDuckProjectVersion]$versionName"
-          #     Write-Host "Black Duck project version: $versionName"
-          #   displayName: Calculate Black Duck version
+              Write-Host "##vso[task.setvariable variable=BlackDuckProjectVersion]$versionName"
+              Write-Host "Black Duck project version: $versionName"
+            displayName: Calculate Black Duck version
 
-          # - task: ArchiveFiles@2
-          #   displayName: Archive sources and build outputs
-          #   inputs:
-          #     rootFolderOrFile: $(Build.SourcesDirectory)
-          #     includeRootFolder: true
-          #     archiveType: zip
-          #     archiveFile: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
-          #     replaceExistingArchive: true
+          - template: steps/install-python.yml
+            parameters:
+              pythonVersion: 3.11
+              condition: not(canceled())
 
-          # - task: BlackDuckDetectTask@10
-          #   displayName: Black Duck scan
-          #   inputs:
-          #     BlackDuckScaService: $(BlackDuckServiceConnection)
-          #     DetectVersion: latest
-          #     DetectFolder: $(Pipeline.Workspace)\detect
-          #     DetectArguments: |
-          #       --detect.project.name=$(Build.Repository.Name)
-          #       --detect.project.version.name=$(BlackDuckProjectVersion)
-          #       --detect.project.group.name=$(BlackDuckGroup)
-          #       --detect.source.path=$(Build.SourcesDirectory)
-          #       --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)\blackduck-input.zip
-          #       --detect.cleanup=true
-          #       --detect.output.path=$(Build.ArtifactStagingDirectory)\blackduck-logs
-          #       --detect.detector.search.depth=10
-          #       --detect.timeout=1800
-          #       --detect.wait.for.results=true
-          #       --detect.wait.for.results.timeout=6000000
-          #       --logging.level.detect=DEBUG
-          #       --detect.diagnostic=true
+          - task: ArchiveFiles@2
+            displayName: Archive sources and build outputs
+            inputs:
+              rootFolderOrFile: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework
+              includeRootFolder: true
+              archiveType: zip
+              archiveFile: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
+              replaceExistingArchive: true
+              verbose: true
 
-          # - publish: $(Build.ArtifactStagingDirectory)\blackduck-logs
-          #   artifact: BlackDuckLogs
-          #   displayName: Publish Black Duck logs
-          #   condition: always()
+          - task: BlackDuckDetectTask@10
+            displayName: Black Duck scan
+            retryCountOnTaskFailure: 0
+            inputs:
+              BlackDuckScaService: BlackDuckScanner
+              DetectVersion: latest
+              DetectFolder: $(Pipeline.Workspace)\detect
+              DetectArguments: |
+                --detect.project.name=$(Build.Repository.Name)
+                --detect.project.version.name=$(BlackDuckProjectVersion)
+                --detect.project.group.name=DabaconProductsGroup
+                --detect.source.path=$(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework
+                --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)\blackduck-input.zip
+                --detect.cleanup=true
+                --detect.output.path=$(Build.ArtifactStagingDirectory)\blackduck-logs
+                --detect.detector.search.depth=10
+                --detect.detector.search.continue=true
+                --detect.blackduck.signature.scanner.upload.source.mode=true
+                --detect.blackduck.signature.scanner.copyright.search=true
+                --detect.blackduck.signature.scanner.license.search=true
+                --logging.level.detect=DEBUG
+                --detect.diagnostic=true
+                --detect.timeout=1800
+                --detect.blackduck.signature.scanner.arguments= --fs-wait-time=90
+                --detect.wait.for.results=true
+                --detect.wait.for.results.timeout=6000000
 
-          # - pwsh: |
-          #     $outputPath = Join-Path $env:PIPELINE_WORKSPACE 'BlackDuckComponentNotices.txt'
-          #     & "$(Pipeline.Workspace)\Templates\scripts\BlackDuck\Generate-BlackDuckNotice.ps1" `
-          #       -ProjectName "$(Build.Repository.Name)" `
-          #       -ProjectVersion "$(BlackDuckProjectVersion)" `
-          #       -OutputPath $outputPath
-          #   displayName: Generate Black Duck NOTICE
-          #   condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
-          #   env:
-          #     BlackduckToken: $(BLACKDUCK_ACCESS_TOKEN)
+          - publish: $(Build.ArtifactStagingDirectory)\blackduck-logs
+            artifact: BlackDuckLogs
+            displayName: Publish Black Duck logs
+            condition: always()
 
-          # - publish: $(Pipeline.Workspace)\BlackDuckComponentNotices.txt
-          #   artifact: BlackDuckNotice
-          #   displayName: Publish Black Duck NOTICE
-          #   condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'), eq(variables['Build.SourceBranch'], 'refs/heads/main'))
+          - publish: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
+            artifact: BlackDuckInput
+            displayName: Publish Black Duck input archive
+            condition: always()
