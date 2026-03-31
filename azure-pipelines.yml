@@ -246,7 +246,6 @@ stages:
               POLARIS_HOME: $(Pipeline.Workspace)/Coverity-CLI
 
           - pwsh: |
-          - pwsh: |
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
               $paths = @{
                 HasCoverityArtifacts = Test-Path -LiteralPath (Join-Path $repoRoot '.blackduck')
@@ -365,3 +364,107 @@ stages:
             artifact: BlackDuckInput
             displayName: Publish Black Duck input archive
             condition: and(always(), eq(variables.HasBlackDuckInput, 'true'))
+
+      - job: BlackDuckScanUbuntu
+        displayName: Black Duck Scan Ubuntu
+        dependsOn: CoverityScan
+        condition: succeededOrFailed()
+        timeoutInMinutes: "120"
+        pool:
+          name: Technology-Microsoft-Hosted-Ubuntu
+          demands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
+        container: mcr.microsoft.com/dotnet/sdk:9.0
+        workspace:
+          clean: all
+        steps:
+          - checkout: self
+            fetchDepth: "0"
+
+          - checkout: Templates
+            fetchDepth: "1"
+
+          - pwsh: |
+              $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
+              $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
+                ? "@$($templatesBranch)" `
+                : ''
+
+              if ($env:BUILD_REASON -eq 'PullRequest' -and $env:SYSTEM_PULLREQUEST_PULLREQUESTID) {
+                $versionName = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)-ubuntu"
+              }
+              else {
+                $branchName = $env:BUILD_SOURCEBRANCHNAME -replace '[^A-Za-z0-9._-]', '-'
+                $versionName = "$branchName-$($env:BUILD_BUILDID)-ubuntu"
+              }
+
+              $versionName = "$versionName$templatesPostfix"
+
+              Write-Host "##vso[task.setvariable variable=BlackDuckProjectVersion]$versionName"
+              Write-Host "Black Duck project version: $versionName"
+            displayName: Calculate Black Duck version (Ubuntu)
+
+          - pwsh: |
+              $sourceRoot = "$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework"
+              $archivePath = "$(Build.ArtifactStagingDirectory)/blackduck-input-ubuntu.zip"
+
+              if (Test-Path -LiteralPath $archivePath) {
+                Remove-Item -LiteralPath $archivePath -Force
+              }
+
+              Compress-Archive -Path $sourceRoot -DestinationPath $archivePath -CompressionLevel Optimal
+              Write-Host "Created archive at $archivePath"
+            displayName: Archive sources and build outputs (Ubuntu)
+
+          - task: BlackDuckDetectTask@10
+            displayName: Black Duck scan (Ubuntu)
+            retryCountOnTaskFailure: 0
+            inputs:
+              BlackDuckScaService: BlackDuckScanner
+              DetectVersion: latest
+              DetectFolder: $(Pipeline.Workspace)/detect-ubuntu
+              DetectArguments: |
+                --detect.project.name=$(Build.Repository.Name)
+                --detect.project.version.name=$(BlackDuckProjectVersion)
+                --detect.project.group.name=DabaconProductsGroup
+                --detect.source.path=$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework
+                --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)/blackduck-input-ubuntu.zip
+                --detect.cleanup=true
+                --detect.output.path=$(Build.ArtifactStagingDirectory)/blackduck-logs-ubuntu
+                --detect.detector.search.depth=10
+                --detect.detector.search.continue=true
+                --detect.blackduck.signature.scanner.upload.source.mode=true
+                --detect.blackduck.signature.scanner.copyright.search=true
+                --detect.blackduck.signature.scanner.license.search=true
+                --logging.level.detect=DEBUG
+                --detect.diagnostic=true
+                --detect.timeout=1800
+                --detect.blackduck.signature.scanner.arguments= --fs-wait-time=90
+                --detect.wait.for.results=true
+                --detect.wait.for.results.timeout=6000000
+
+          - pwsh: |
+              $artifactStaging = $env:BUILD_ARTIFACTSTAGINGDIRECTORY
+              $paths = @{
+                HasBlackDuckLogsUbuntu = Test-Path -LiteralPath (Join-Path $artifactStaging 'blackduck-logs-ubuntu')
+                HasBlackDuckInputUbuntu = Test-Path -LiteralPath (Join-Path $artifactStaging 'blackduck-input-ubuntu.zip')
+              }
+
+              foreach ($entry in $paths.GetEnumerator()) {
+                $value = if ($entry.Value) { 'true' } else { 'false' }
+                Write-Host "##vso[task.setvariable variable=$($entry.Key)]$value"
+                Write-Host "$($entry.Key): $value"
+              }
+            displayName: Detect Black Duck artifacts (Ubuntu)
+            condition: always()
+
+          - publish: $(Build.ArtifactStagingDirectory)/blackduck-logs-ubuntu
+            artifact: BlackDuckLogsUbuntu
+            displayName: Publish Black Duck logs (Ubuntu)
+            condition: and(always(), eq(variables.HasBlackDuckLogsUbuntu, 'true'))
+
+          - publish: $(Build.ArtifactStagingDirectory)/blackduck-input-ubuntu.zip
+            artifact: BlackDuckInputUbuntu
+            displayName: Publish Black Duck input archive (Ubuntu)
+            condition: and(always(), eq(variables.HasBlackDuckInputUbuntu, 'true'))
