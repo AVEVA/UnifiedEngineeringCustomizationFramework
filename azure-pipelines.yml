@@ -102,7 +102,7 @@ stages:
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
-        container: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
+        container: mcr.microsoft.com/dotnet/sdk:9.0
         workspace:
           clean: all
         steps:
@@ -113,24 +113,19 @@ stages:
             fetchDepth: "1"
 
           - pwsh: |
-              $dotnetRoot = Join-Path $env:PIPELINE_WORKSPACE 'dotnet'
-              $installScript = Join-Path $env:PIPELINE_WORKSPACE 'dotnet-install.ps1'
-              $processArchitecture = [System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant()
-              $dotnetArchitecture = switch ($processArchitecture) {
-                'x64' { 'x64' }
-                'arm64' { 'arm64' }
-                default { throw "Unsupported .NET install architecture: $processArchitecture" }
-              }
+              dotnet --list-sdks
+            displayName: List globally installed .NET SDKs
 
-              Invoke-WebRequest -Uri 'https://dot.net/v1/dotnet-install.ps1' -OutFile $installScript
-              & $installScript -Channel '9.0' -Architecture $dotnetArchitecture -InstallDir $dotnetRoot
-
-              Write-Host "##vso[task.prependpath]$dotnetRoot"
-              Write-Host "##vso[task.setvariable variable=DOTNET_ROOT]$dotnetRoot"
-
-              & (Join-Path $dotnetRoot 'dotnet') --info
-            displayName: Install .NET SDK
+          - task: UseDotNet@2
+            displayName: Ensure .NET 9 SDK for Linux
             retryCountOnTaskFailure: 3
+            inputs:
+              packageType: sdk
+              version: 9.0.x
+
+          - pwsh: |
+              dotnet --info
+            displayName: Show .NET SDK info
 
           - pwsh: |
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
