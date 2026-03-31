@@ -170,7 +170,7 @@ stages:
             condition: and(always(), eq(variables.HasShimAssemblies, 'true'))
 
           - pwsh: |
-              $pwshPath = (Get-Command pwsh -ErrorAction Stop).Source
+              $pwshPath = if ($IsLinux) { '/usr/bin/pwsh' } else { (Get-Command pwsh -ErrorAction Stop).Source }
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
               $fakeCompileScriptPath = Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1'
 
