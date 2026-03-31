@@ -362,7 +362,6 @@ stages:
               DetectArguments: |
                 --detect.project.name=$(Build.Repository.Name)
                 --detect.project.version.name=$(BlackDuckProjectVersion)
-                --detect.project.group.name=DabaconProductsGroup
                 --detect.source.path=$(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework
                 --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)\blackduck-input.zip
                 --detect.cleanup=true
@@ -466,7 +465,6 @@ stages:
               DetectArguments: |
                 --detect.project.name=$(Build.Repository.Name)
                 --detect.project.version.name=$(BlackDuckProjectVersion)
-                --detect.project.group.name=DabaconProductsGroup
                 --detect.source.path=$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework
                 --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)/blackduck-input-ubuntu.zip
                 --detect.cleanup=true
