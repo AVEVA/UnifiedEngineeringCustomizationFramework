@@ -83,6 +83,9 @@ namespace Aveva.Core.Samples
         private void ShowAddin_ToolClick(object sender, EventArgs e)
         {
             StateButtonTool tool = (StateButtonTool)sender;
+            if (tool?.Key == null)
+                return;
+
             string[] toolNameSplit = tool.Key.Split('.');
             string toolName = toolNameSplit[toolNameSplit.Length - 1];
             if (toolName.Equals(addinKey))
@@ -109,6 +112,9 @@ namespace Aveva.Core.Samples
         private void RootTools_ToolAdded(object sender, ToolEventArgs args)
         {
             ITool tool = mCommandBarManager.RootTools[args.Key];
+            if (tool?.Key == null)
+                return;
+
             string[] toolNameSplit = tool.Key.Split('.');
             string toolName = toolNameSplit[toolNameSplit.Length - 1];
 
