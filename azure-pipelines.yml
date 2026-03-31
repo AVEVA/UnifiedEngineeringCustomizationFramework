@@ -238,7 +238,7 @@ stages:
               Write-Host "Black Duck project version: $versionName"
             displayName: Calculate Black Duck version
 
-          - template: steps/install-python.yml
+          - template: steps/install-python.yml@Templates
             parameters:
               pythonVersion: 3.11
               condition: not(canceled())
