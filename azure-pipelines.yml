@@ -16,7 +16,7 @@ resources:
     - repository: Templates
       type: git
       name: Technology/Templates
-      ref: refs/heads/main
+      ref: refs/heads/feature/uecf-blackduck-pool-params
 
 parameters:
   - name: EnableSecurityValidation
@@ -708,3 +708,10 @@ stages:
           BuildArtifact: Build.Release
           BlackDuckGroup: DabaconGroup
           IsIPR: false
+          UbuntuPoolName: Technology-Microsoft-Hosted-Ubuntu
+          UbuntuPoolDemands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
+          WindowsPoolName: Technology-Microsoft-Hosted-Windows
+          WindowsPoolDemands:
+            - ImageOverride -equals windows-latest
