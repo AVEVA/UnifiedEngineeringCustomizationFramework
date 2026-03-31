@@ -5,6 +5,8 @@ Import-Module -Name $modulePath -Force -ErrorAction Stop
 
 Describe 'UECustomizationFunctions Module' {
     BeforeAll {
+        $script:TempRoot = [System.IO.Path]::GetTempPath()
+
         Mock -CommandName Set-EnvironmentVariableUserAndSession -ModuleName UECustomizationFunctions -MockWith {
             Set-Item -Path ("Env:{0}" -f $Name) -Value $Value
         }
@@ -45,7 +47,7 @@ Describe 'UECustomizationFunctions Module' {
 
     Context 'Find-RequiredFile' {
         It 'throws if file not found' {
-            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $temp = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 { Find-RequiredFile -RootPath $temp.FullName -FileName 'nope.txt' } | Should -Throw
             }
@@ -55,7 +57,7 @@ Describe 'UECustomizationFunctions Module' {
         }
 
         It 'returns full path when file exists' {
-            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $temp = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $file = Join-Path $temp.FullName 'found.txt'
                 Set-Content -Path $file -Value 'test' -Encoding UTF8
@@ -68,7 +70,7 @@ Describe 'UECustomizationFunctions Module' {
         }
 
         It 'finds files in subdirectories' {
-            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $temp = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $subdir = New-Item -Path (Join-Path $temp.FullName "subdir") -ItemType Directory
                 $file = Join-Path $subdir.FullName 'nested.txt'
@@ -84,7 +86,7 @@ Describe 'UECustomizationFunctions Module' {
 
     Context 'Initialize-DirectoryStructure' {
         It 'creates addins and pmllib directories' {
-            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $addins  = Join-Path $tempRoot.FullName 'addins'
                 $pmllib  = Join-Path $tempRoot.FullName 'pmllib'
@@ -98,7 +100,7 @@ Describe 'UECustomizationFunctions Module' {
         }
 
         It 'creates nested directory paths' {
-            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $addins  = Join-Path $tempRoot.FullName 'nested\path\addins'
                 $pmllib  = Join-Path $tempRoot.FullName 'nested\path\pmllib'
@@ -114,7 +116,7 @@ Describe 'UECustomizationFunctions Module' {
 
     Context 'Set-EnvironmentConfiguration' {
         It 'creates configuration file with correct content' {
-            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $configPath = Join-Path $tempRoot.FullName 'environment.json'
                 $addins  = Join-Path $tempRoot.FullName 'addins'
@@ -134,7 +136,7 @@ Describe 'UECustomizationFunctions Module' {
         }
 
         It 'sets environment variables in session' {
-            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $configPath = Join-Path $tempRoot.FullName 'environment.json'
                 $addins  = Join-Path $tempRoot.FullName 'addins'
@@ -159,7 +161,7 @@ Describe 'UECustomizationFunctions Module' {
         }
 
         It 'restores environment variables from config file' {
-            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $configPath = Join-Path $tempRoot.FullName 'environment.json'
                 $addins  = Join-Path $tempRoot.FullName 'addins'
@@ -193,7 +195,7 @@ Describe 'UECustomizationFunctions Module' {
         }
 
         It 'throws if destination is invalid' {
-            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $temp = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 $zipPath = Join-Path $temp.FullName 'test.zip'
                 Set-Content -Path $zipPath -Value 'dummy'
@@ -209,10 +211,10 @@ Describe 'UECustomizationFunctions Module' {
 
     Context 'Install-UEFiles' {
         It 'does not throw if source directory has no config files' {
-            $temp = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $temp = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 # Should warn but not throw when no config files are found
-                { Install-UEFiles -UnpackPath $temp.FullName -AddinsFolder (Join-Path $env:TEMP 'addins') } | Should -Not -Throw
+                { Install-UEFiles -UnpackPath $temp.FullName -AddinsFolder (Join-Path $script:TempRoot 'addins') } | Should -Not -Throw
             }
             finally {
                 Remove-Item -Path $temp.FullName -Recurse -Force
@@ -228,7 +230,7 @@ Describe 'UECustomizationFunctions Module' {
 
     Context 'Clear-UECustomizationEnvironment.ps1 Script' {
         It 'removes environment.json during cleanup' {
-            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 # Create a mock environment.json
                 $configPath = Join-Path $tempRoot.FullName 'environment.json'
@@ -267,7 +269,7 @@ Describe 'UECustomizationFunctions Module' {
         }
 
         It 'updates DesignCustomization.xml only when template contains .uic' {
-            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $env:TEMP ("UE-Test-" + [Guid]::NewGuid()))
+            $tempRoot = New-Item -ItemType Directory -Path (Join-Path $script:TempRoot ("UE-Test-" + [Guid]::NewGuid()))
             try {
                 # Arrange environment structure
                 $addins = Join-Path $tempRoot.FullName 'addins'
