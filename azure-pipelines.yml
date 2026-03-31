@@ -39,6 +39,8 @@ variables:
     value: .RnD.Polaris.Dabacon-Products.SecurityAdvisors
   - name: CoverityCliVersion
     value: 2025.9.0
+  - name: BlackDuckProjectName
+    value: AVEVA.UnifiedEngineeringCustomizationFramework
 
 trigger:
   branches:
@@ -203,7 +205,7 @@ stages:
               $polarisContent = @(
                 'version: 1'
                 'project:'
-                "  name: $env:BUILD_REPOSITORY_NAME"
+                "  name: $(BlackDuckProjectName)"
                 "  branch: $polarisBranch"
                 "  projectDir: $repoRoot"
                 '  revision:'
@@ -348,7 +350,7 @@ stages:
                 Accept        = 'application/vnd.blackducksoftware.project-detail-7+json'
               }
 
-              $projectName = $env:BUILD_REPOSITORY_NAME
+              $projectName = '$(BlackDuckProjectName)'
               $limit = 100
               $offset = 0
               $allProjects = @()
@@ -524,7 +526,7 @@ stages:
               DetectVersion: latest
               DetectFolder: $(Pipeline.Workspace)\detect
               DetectArguments: |
-                --detect.project.name=$(Build.Repository.Name)
+                --detect.project.name=$(BlackDuckProjectName)
                 --detect.project.version.name=$(SemanticVersion)
                 --detect.source.path=$(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework
                 --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)\blackduck-input.zip
@@ -612,7 +614,7 @@ stages:
               DetectVersion: latest
               DetectFolder: $(Pipeline.Workspace)/detect-ubuntu
               DetectArguments: |
-                --detect.project.name=$(Build.Repository.Name)
+                --detect.project.name=$(BlackDuckProjectName)
                 --detect.project.version.name=$(UbuntuComparisonVersion)
                 --detect.source.path=$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework
                 --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)/blackduck-input-ubuntu.zip
