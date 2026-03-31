@@ -22,6 +22,9 @@ parameters:
   - name: EnableSecurityValidation
     type: string
     default: "false"
+  - name: EnableUbuntuBlackDuckComparison
+    type: string
+    default: "false"
 
 variables:
   - template: variables.yml@Templates
@@ -284,6 +287,42 @@ stages:
             fetchDepth: "1"
 
           - pwsh: |
+              $workdir = "$(Pipeline.Workspace)\JDK"
+              New-Item -Path $workdir -ItemType Directory -Force | Out-Null
+
+              $url = "https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u452-b09/OpenJDK8U-jdk_x64_windows_hotspot_8u452b09.zip"
+              $zipPath = "$workdir\Temurin8.zip"
+
+              Write-Host "Invoke-WebRequest -Uri $url -OutFile $zipPath"
+              [Net.ServicePointManager]::SecurityProtocol = "Tls12"
+              Invoke-WebRequest -Uri $url -OutFile $zipPath
+
+              Write-Host "Expand-Archive -LiteralPath $zipPath -DestinationPath $workdir -Force"
+              Expand-Archive -LiteralPath $zipPath -DestinationPath $workdir -Force
+            displayName: Download Temurin JDK 8
+
+          - pwsh: |
+              $jdkFolder = Get-ChildItem -Path "$(Pipeline.Workspace)\JDK" -Directory |
+                Where-Object { $_.Name -like 'jdk8*' } |
+                Select-Object -First 1
+
+              if (-not $jdkFolder) {
+                Write-Error "Cannot locate a jdk8* folder under $(Pipeline.Workspace)\JDK"
+                exit 1
+              }
+
+              $javaHome = $jdkFolder.FullName
+              Write-Host "##vso[task.setvariable variable=JAVA_HOME]$javaHome"
+              Write-Host "##vso[task.setvariable variable=PATH]$javaHome\bin;$($env:PATH)"
+              Write-Host "JAVA_HOME is now set to $javaHome"
+            displayName: Configure JAVA_HOME for Temurin JDK 8
+
+          - pwsh: |
+              Write-Host "Verifying Java..."
+              java -version
+            displayName: Verify Java Installation
+
+          - pwsh: |
               $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
               $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
                 ? "@$($templatesBranch)" `
@@ -368,7 +407,7 @@ stages:
       - job: BlackDuckScanUbuntu
         displayName: Black Duck Scan Ubuntu
         dependsOn: CoverityScan
-        condition: succeededOrFailed()
+        condition: and(succeededOrFailed(), ${{ eq(parameters.EnableUbuntuBlackDuckComparison, 'true') }})
         timeoutInMinutes: "120"
         pool:
           name: Technology-Microsoft-Hosted-Ubuntu
