@@ -265,15 +265,17 @@ stages:
               Write-Host "Black Duck project version: $versionName"
             displayName: Calculate Black Duck version
 
-          - task: ArchiveFiles@2
+          - pwsh: |
+              $sourceRoot = "$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework"
+              $archivePath = "$(Build.ArtifactStagingDirectory)/blackduck-input.zip"
+
+              if (Test-Path -LiteralPath $archivePath) {
+                Remove-Item -LiteralPath $archivePath -Force
+              }
+
+              Add-Type -AssemblyName System.IO.Compression.FileSystem
+              [System.IO.Compression.ZipFile]::CreateFromDirectory($sourceRoot, $archivePath)
             displayName: Archive sources and build outputs
-            inputs:
-              rootFolderOrFile: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework
-              includeRootFolder: true
-              archiveType: zip
-              archiveFile: $(Build.ArtifactStagingDirectory)/blackduck-input.zip
-              replaceExistingArchive: true
-              verbose: true
 
           - task: BlackDuckDetectTask@10
             displayName: Black Duck scan
