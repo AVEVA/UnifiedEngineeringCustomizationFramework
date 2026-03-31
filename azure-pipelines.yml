@@ -112,30 +112,90 @@ stages:
           - checkout: Templates
             fetchDepth: "1"
 
+          - bash: |
+              set -euo pipefail
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y curl ca-certificates
+
+              curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+              chmod +x /tmp/dotnet-install.sh
+              /tmp/dotnet-install.sh --channel 9.0 --install-dir /usr/share/dotnet
+              ln -sf /usr/share/dotnet/dotnet /usr/local/bin/dotnet
+              dotnet --info
+            displayName: Install .NET SDK
+            retryCountOnTaskFailure: 3
+
+          - bash: |
+              # Install Python 3 and pip in the Linux container
+              set -euo pipefail
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y python3 python3-pip
+
+              if ! command -v python >/dev/null 2>&1; then
+                ln -sf /usr/bin/python3 /usr/local/bin/python
+              fi
+            displayName: Install Python 3 and pip
+            retryCountOnTaskFailure: 3
+
+          - pwsh: |
+              Write-Host "Verifying Python installation..."
+              $pythonVersion = python --version 2>&1
+              if ($LASTEXITCODE -ne 0) {
+                throw "Python verification failed: $pythonVersion"
+              }
+
+              $pipVersion = python -m pip --version 2>&1
+              if ($LASTEXITCODE -ne 0) {
+                throw "Pip verification failed: $pipVersion"
+              }
+
+              Write-Host "Python version: $pythonVersion"
+              Write-Host "Pip version: $pipVersion"
+            displayName: Verify Python and pip
+
           - pwsh: |
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
               & (Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
             displayName: Build template and example projects with fake UE references
 
+          - pwsh: |
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
+              $paths = @{
+                HasShimSources = Test-Path -LiteralPath (Join-Path $repoRoot 'shims')
+                HasShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot 'shims\shim-projects.psd1')
+                HasGeneratedShimProjects = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp\generated-shims')
+                HasShimAssemblies = Test-Path -LiteralPath (Join-Path $repoRoot 'shims\artifacts\Release')
+              }
+
+              foreach ($entry in $paths.GetEnumerator()) {
+                $value = if ($entry.Value) { 'true' } else { 'false' }
+                Write-Host "##vso[task.setvariable variable=$($entry.Key)]$value"
+                Write-Host "$($entry.Key): $value"
+              }
+            displayName: Detect shim artifacts
+            condition: always()
+
           - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\shims
             artifact: ShimSources
             displayName: Publish shim sources
-            condition: always()
+            condition: and(always(), eq(variables.HasShimSources, 'true'))
 
           - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\shims\shim-projects.psd1
             artifact: ShimManifest
             displayName: Publish shim manifest
-            condition: always()
+            condition: and(always(), eq(variables.HasShimManifest, 'true'))
 
           - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\.tmp\generated-shims
             artifact: GeneratedShimProjects
             displayName: Publish generated shim project files
-            condition: always()
+            condition: and(always(), eq(variables.HasGeneratedShimProjects, 'true'))
 
           - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\shims\artifacts\Release
             artifact: ShimAssemblies
             displayName: Publish compiled shim assemblies
-            condition: always()
+            condition: and(always(), eq(variables.HasShimAssemblies, 'true'))
 
           - pwsh: |
               $pwshPath = (Get-Command pwsh -ErrorAction Stop).Source
@@ -213,11 +273,6 @@ stages:
               AZURE_DEVOPS_EXT_PAT: $(System.AccessToken)
               POLARIS_HOME: $(Pipeline.Workspace)\Coverity-CLI
 
-          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\.blackduck
-            artifact: Coverity
-            displayName: Publish Coverity artifacts
-            condition: always()
-
           - pwsh: |
               $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
               $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
@@ -237,11 +292,6 @@ stages:
               Write-Host "##vso[task.setvariable variable=BlackDuckProjectVersion]$versionName"
               Write-Host "Black Duck project version: $versionName"
             displayName: Calculate Black Duck version
-
-          - template: steps/install-python.yml@Templates
-            parameters:
-              pythonVersion: 3.11
-              condition: not(canceled())
 
           - task: ArchiveFiles@2
             displayName: Archive sources and build outputs
@@ -280,12 +330,34 @@ stages:
                 --detect.wait.for.results=true
                 --detect.wait.for.results.timeout=6000000
 
+          - pwsh: |
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
+              $artifactStaging = $env:BUILD_ARTIFACTSTAGINGDIRECTORY
+              $paths = @{
+                HasCoverityArtifacts = Test-Path -LiteralPath (Join-Path $repoRoot '.blackduck')
+                HasBlackDuckLogs = Test-Path -LiteralPath (Join-Path $artifactStaging 'blackduck-logs')
+                HasBlackDuckInput = Test-Path -LiteralPath (Join-Path $artifactStaging 'blackduck-input.zip')
+              }
+
+              foreach ($entry in $paths.GetEnumerator()) {
+                $value = if ($entry.Value) { 'true' } else { 'false' }
+                Write-Host "##vso[task.setvariable variable=$($entry.Key)]$value"
+                Write-Host "$($entry.Key): $value"
+              }
+            displayName: Detect security artifacts
+            condition: always()
+
+          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\.blackduck
+            artifact: Coverity
+            displayName: Publish Coverity artifacts
+            condition: and(always(), eq(variables.HasCoverityArtifacts, 'true'))
+
           - publish: $(Build.ArtifactStagingDirectory)\blackduck-logs
             artifact: BlackDuckLogs
             displayName: Publish Black Duck logs
-            condition: always()
+            condition: and(always(), eq(variables.HasBlackDuckLogs, 'true'))
 
           - publish: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
             artifact: BlackDuckInput
             displayName: Publish Black Duck input archive
-            condition: always()
+            condition: and(always(), eq(variables.HasBlackDuckInput, 'true'))
