@@ -4,7 +4,7 @@
         'Aveva.ApplicationFramework.Implementation' = @{}
         'Aveva.ApplicationFramework.Presentation' = @{}
         'Aveva.Core.Database' = @{
-            CompileInclude = '..\src\**\*.cs'
+            CompileInclude = 'src\**\*.cs'
         }
         'Aveva.Core.Database.Filters' = @{}
         'Aveva.Core.FlexibleExplorer.Control' = @{}

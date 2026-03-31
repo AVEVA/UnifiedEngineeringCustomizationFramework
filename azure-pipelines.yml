@@ -122,6 +122,16 @@ stages:
             displayName: Publish shim sources
             condition: always()
 
+          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\shims\shim-projects.psd1
+            artifact: ShimManifest
+            displayName: Publish shim manifest
+            condition: always()
+
+          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\.tmp\generated-shims
+            artifact: GeneratedShimProjects
+            displayName: Publish generated shim project files
+            condition: always()
+
           - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\shims\artifacts\Release
             artifact: ShimAssemblies
             displayName: Publish compiled shim assemblies
