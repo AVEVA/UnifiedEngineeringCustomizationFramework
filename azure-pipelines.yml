@@ -3,9 +3,9 @@
 # This pipeline is intended to be connected to GitHub through the Azure Pipelines GitHub App
 # so its checks surface back into GitHub pull requests targeting main.
 #
-# The hosted test stage can run immediately.
-# The security stage remains opt-in until the Technology project has a UE-capable
-# self-hosted Windows pool or the lane is rewritten into a hosted-compatible flow.
+# The hosted test stage can run immediately on the Technology stateful hosted pools.
+# The security stage remains opt-in, but now uses the hosted-compatible fake-compile flow
+# on the Technology stateful hosted Ubuntu pool instead of generic vmImage selection.
 # Templates is consumed from a Technology fork to avoid cross-project checkout permissions.
 # The Technology project still needs:
 # - a self-hosted Windows pool with UE installed and MSBuild available
@@ -26,10 +26,6 @@ parameters:
 
 variables:
   - template: variables.yml@Templates
-  - name: HostedVmImage
-    value: windows-latest
-  # - name: SecurityPoolName
-  #   value: Technology UE Validation
   - name: CoverityServiceConnection
     value: Coverity on Polaris
   - name: BlackDuckServiceConnection
@@ -59,13 +55,13 @@ stages:
       - job: Pester
         displayName: Pester
         pool:
-          vmImage: $(HostedVmImage)
-        # container: mcr.microsoft.com/dotnet/sdk:9.0
-        # pool:
-        #   name: Dabacon-Products-Microsoft-Hosted-Ubuntu
-        #   demands:
-        #     - ImageOverride -equals ubuntu-latest
-        #     - WorkFolder -equals /mnt/storage/sdc/storage
+          name: Technology-Microsoft-Hosted-Ubuntu
+          demands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
+        container: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
+        workspace:
+          clean: all
         steps:
           - checkout: self
             fetchDepth: "0"
@@ -109,15 +105,13 @@ stages:
         displayName: Coverity And Black Duck
         timeoutInMinutes: "180"
         pool:
-          vmImage: $(HostedVmImage)
-        # pool:
-        #   name: $(SecurityPoolName)
-        # container: mcr.microsoft.com/dotnet/sdk:9.0
-        # pool:
-        #   name: Dabacon-Products-Microsoft-Hosted-Ubuntu
-        #   demands:
-        #     - ImageOverride -equals ubuntu-latest
-        #     - WorkFolder -equals /mnt/storage/sdc/storage
+          name: Technology-Microsoft-Hosted-Ubuntu
+          demands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
+        container: mcr.microsoft.com/powershell:7.4-ubuntu-22.04
+        workspace:
+          clean: all
         steps:
           - checkout: self
             fetchDepth: "0"
