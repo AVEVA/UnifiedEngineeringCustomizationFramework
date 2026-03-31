@@ -585,6 +585,7 @@ stages:
         workspace:
           clean: all
         variables:
+          - group: BlackDuck on Polaris
           - name: UbuntuComparisonVersion
             value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.UbuntuComparisonVersion'] ]
         steps:
@@ -653,31 +654,46 @@ stages:
             displayName: Diagnose Black Duck network reachability (Ubuntu)
             condition: always()
 
-          - task: BlackDuckDetectTask@10
-            displayName: Black Duck scan (Ubuntu)
+          - pwsh: |
+              $detectRoot = "$(Pipeline.Workspace)/detect-ubuntu"
+              $outputPath = "$(Build.ArtifactStagingDirectory)/blackduck-logs-ubuntu"
+              $detectScript = Join-Path $detectRoot 'detect10.sh'
+              $sourcePath = "$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework"
+              $binaryScanPath = "$(Build.ArtifactStagingDirectory)/blackduck-input-ubuntu.zip"
+
+              New-Item -Path $detectRoot -ItemType Directory -Force | Out-Null
+              New-Item -Path $outputPath -ItemType Directory -Force | Out-Null
+
+              Invoke-WebRequest -Uri 'https://detect.blackduck.com/detect10.sh' -OutFile $detectScript
+              & chmod +x $detectScript
+
+              $arguments = @(
+                '--blackduck.url=https://aveva.app.blackduck.com'
+                "--blackduck.api.token=$env:BLACKDUCK_ACCESS_TOKEN"
+                '--detect.project.name=$(BlackDuckProjectName)'
+                '--detect.project.version.name=$(UbuntuComparisonVersion)'
+                "--detect.source.path=$sourcePath"
+                "--detect.binary.scan.file.path=$binaryScanPath"
+                '--detect.cleanup=true'
+                "--detect.output.path=$outputPath"
+                '--detect.detector.search.depth=10'
+                '--detect.detector.search.continue=true'
+                '--detect.blackduck.signature.scanner.upload.source.mode=true'
+                '--detect.blackduck.signature.scanner.copyright.search=true'
+                '--detect.blackduck.signature.scanner.license.search=true'
+                '--logging.level.detect=DEBUG'
+                '--detect.diagnostic=true'
+                '--detect.timeout=1800'
+                '--detect.blackduck.signature.scanner.arguments=--fs-wait-time=90'
+                '--detect.wait.for.results=true'
+                '--detect.wait.for.results.timeout=6000000'
+              )
+
+              & bash $detectScript @arguments
+            displayName: Black Duck scan (Ubuntu manual Detect)
             retryCountOnTaskFailure: 3
-            inputs:
-              BlackDuckScaService: BlackDuckScanner
-              DetectVersion: latest
-              DetectFolder: $(Pipeline.Workspace)/detect-ubuntu
-              DetectArguments: |
-                --detect.project.name=$(BlackDuckProjectName)
-                --detect.project.version.name=$(UbuntuComparisonVersion)
-                --detect.source.path=$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework
-                --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)/blackduck-input-ubuntu.zip
-                --detect.cleanup=true
-                --detect.output.path=$(Build.ArtifactStagingDirectory)/blackduck-logs-ubuntu
-                --detect.detector.search.depth=10
-                --detect.detector.search.continue=true
-                --detect.blackduck.signature.scanner.upload.source.mode=true
-                --detect.blackduck.signature.scanner.copyright.search=true
-                --detect.blackduck.signature.scanner.license.search=true
-                --logging.level.detect=DEBUG
-                --detect.diagnostic=true
-                --detect.timeout=1800
-                --detect.blackduck.signature.scanner.arguments= --fs-wait-time=90
-                --detect.wait.for.results=true
-                --detect.wait.for.results.timeout=6000000
+            env:
+              BLACKDUCK_ACCESS_TOKEN: $(BLACKDUCK_ACCESS_TOKEN)
 
           - pwsh: |
               $artifactStaging = $env:BUILD_ARTIFACTSTAGINGDIRECTORY
