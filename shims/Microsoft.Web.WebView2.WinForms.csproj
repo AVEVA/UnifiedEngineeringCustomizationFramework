@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <AssemblyName>Microsoft.Web.WebView2.WinForms</AssemblyName>
-    <RootNamespace>Microsoft.Web.WebView2.WinForms</RootNamespace>
-  </PropertyGroup>
-</Project>

@@ -5,6 +5,8 @@ param(
     [string[]]$Directory = @('Examples'),
     [string]$Configuration = 'Release',
     [string]$ShimProjectsPath,
+    [string]$ShimManifestPath,
+    [string]$GeneratedShimProjectsPath,
     [string]$ShimOutputPath,
     [switch]$Rebuild
 )
@@ -17,16 +19,73 @@ if (-not $ShimProjectsPath) {
     $ShimProjectsPath = Join-Path $repoRoot 'shims'
 }
 
+if (-not $ShimManifestPath) {
+    $ShimManifestPath = Join-Path $ShimProjectsPath 'shim-projects.psd1'
+}
+
+if (-not $GeneratedShimProjectsPath) {
+    $GeneratedShimProjectsPath = Join-Path $ShimProjectsPath 'generated'
+}
+
 if (-not $ShimOutputPath) {
     $ShimOutputPath = Join-Path $ShimProjectsPath "artifacts\$Configuration"
 }
 
 $resolvedShimProjectsPath = (Resolve-Path $ShimProjectsPath).Path
+$resolvedShimManifestPath = (Resolve-Path $ShimManifestPath).Path
+$resolvedGeneratedShimProjectsPath = [System.IO.Path]::GetFullPath($GeneratedShimProjectsPath)
 $buildScriptPath = Join-Path $PSScriptRoot 'Build-AddIns.ps1'
 
-$projects = Get-ChildItem -Path $resolvedShimProjectsPath -Filter '*.csproj' -File | Sort-Object Name
+$shimManifest = Import-PowerShellDataFile -Path $resolvedShimManifestPath
+$shimProjects = if ($shimManifest.ContainsKey('Projects')) {
+    $shimManifest.Projects
+}
+else {
+    $null
+}
+
+if (-not $shimProjects -or $shimProjects.Count -eq 0) {
+    throw "No shim projects were defined in $resolvedShimManifestPath"
+}
+
+if (Test-Path -LiteralPath $resolvedGeneratedShimProjectsPath) {
+    Remove-Item -LiteralPath $resolvedGeneratedShimProjectsPath -Recurse -Force
+}
+
+$null = New-Item -ItemType Directory -Path $resolvedGeneratedShimProjectsPath -Force
+
+foreach ($projectEntry in $shimProjects.GetEnumerator()) {
+    $projectName = [string]$projectEntry.Key
+    $projectConfig = $projectEntry.Value
+    $rootNamespace = if ($projectConfig.RootNamespace) {
+        [string]$projectConfig.RootNamespace
+    }
+    else {
+        $projectName
+    }
+
+    $projectLines = [System.Collections.Generic.List[string]]::new()
+    $projectLines.Add('<Project Sdk="Microsoft.NET.Sdk">')
+    $projectLines.Add('  <PropertyGroup>')
+    $projectLines.Add("    <AssemblyName>$projectName</AssemblyName>")
+    $projectLines.Add("    <RootNamespace>$rootNamespace</RootNamespace>")
+    $projectLines.Add('  </PropertyGroup>')
+
+    if ($projectConfig.ContainsKey('CompileInclude')) {
+        $projectLines.Add('  <ItemGroup>')
+        $projectLines.Add(('    <Compile Include="{0}" />' -f $projectConfig.CompileInclude))
+        $projectLines.Add('  </ItemGroup>')
+    }
+
+    $projectLines.Add('</Project>')
+
+    $generatedProjectPath = Join-Path $resolvedGeneratedShimProjectsPath "$projectName.csproj"
+    $projectLines -join [Environment]::NewLine | Set-Content -LiteralPath $generatedProjectPath -Encoding utf8
+}
+
+$projects = Get-ChildItem -Path $resolvedGeneratedShimProjectsPath -Filter '*.csproj' -File | Sort-Object Name
 if (-not $projects) {
-    throw "No shim projects found under $resolvedShimProjectsPath"
+    throw "No generated shim projects found under $resolvedGeneratedShimProjectsPath"
 }
 
 foreach ($project in $projects) {

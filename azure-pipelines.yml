@@ -25,9 +25,6 @@ parameters:
 
 variables:
   - template: variables.yml@Templates
-
-
-
   - name: CoverityProjectTeam
     value: .RnD.Polaris.Dabacon-Products.SecurityAdvisors
   - name: CoverityCliVersion
@@ -119,6 +116,16 @@ stages:
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's\UnifiedEngineeringCustomizationFramework'
               & (Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
             displayName: Build template and example projects with fake UE references
+
+          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\shims
+            artifact: ShimSources
+            displayName: Publish shim sources
+            condition: always()
+
+          - publish: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework\shims\artifacts\Release
+            artifact: ShimAssemblies
+            displayName: Publish compiled shim assemblies
+            condition: always()
 
           - pwsh: |
               $pwshPath = (Get-Command pwsh -ErrorAction Stop).Source

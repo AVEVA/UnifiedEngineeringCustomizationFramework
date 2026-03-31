@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <AssemblyName>Aveva.Core.FlexibleExplorer.Control</AssemblyName>
-    <RootNamespace>Aveva.Core.FlexibleExplorer.Control</RootNamespace>
-  </PropertyGroup>
-</Project>

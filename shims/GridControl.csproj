@@ -1,6 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <AssemblyName>GridControl</AssemblyName>
-    <RootNamespace>GridControl</RootNamespace>
-  </PropertyGroup>
-</Project>

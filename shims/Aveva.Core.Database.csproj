@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <AssemblyName>Aveva.Core.Database</AssemblyName>
-    <RootNamespace>Aveva.Core.Database</RootNamespace>
-  </PropertyGroup>
-  <ItemGroup>
-    <Compile Include="src\**\*.cs" />
-  </ItemGroup>
-</Project>
