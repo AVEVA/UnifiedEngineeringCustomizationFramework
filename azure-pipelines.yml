@@ -94,8 +94,8 @@ stages:
     dependsOn: HostedTests
     condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
-      - job: CoverityAndBlackDuck
-        displayName: Coverity And Black Duck
+      - job: CoverityScan
+        displayName: Coverity Scan
         timeoutInMinutes: "180"
         pool:
           name: Technology-Microsoft-Hosted-Ubuntu
@@ -246,6 +246,45 @@ stages:
               POLARIS_HOME: $(Pipeline.Workspace)/Coverity-CLI
 
           - pwsh: |
+          - pwsh: |
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              $paths = @{
+                HasCoverityArtifacts = Test-Path -LiteralPath (Join-Path $repoRoot '.blackduck')
+              }
+
+              foreach ($entry in $paths.GetEnumerator()) {
+                $value = if ($entry.Value) { 'true' } else { 'false' }
+                Write-Host "##vso[task.setvariable variable=$($entry.Key)]$value"
+                Write-Host "$($entry.Key): $value"
+              }
+            displayName: Detect security artifacts
+            condition: always()
+
+          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/.blackduck
+            artifact: Coverity
+            displayName: Publish Coverity artifacts
+            condition: and(always(), eq(variables.HasCoverityArtifacts, 'true'))
+
+      - job: BlackDuckScan
+        displayName: Black Duck Scan
+        dependsOn: CoverityScan
+        condition: succeededOrFailed()
+        timeoutInMinutes: "120"
+        pool:
+          name: Technology-Microsoft-Hosted-Windows
+          demands:
+            - ImageOverride -equals windows-latest
+        container: mcr.microsoft.com/dotnet/sdk:9.0-windowsservercore-ltsc2022
+        workspace:
+          clean: all
+        steps:
+          - checkout: self
+            fetchDepth: "0"
+
+          - checkout: Templates
+            fetchDepth: "1"
+
+          - pwsh: |
               $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
               $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
                 ? "@$($templatesBranch)" `
@@ -265,17 +304,15 @@ stages:
               Write-Host "Black Duck project version: $versionName"
             displayName: Calculate Black Duck version
 
-          - pwsh: |
-              $sourceRoot = "$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework"
-              $archivePath = "$(Build.ArtifactStagingDirectory)/blackduck-input.zip"
-
-              if (Test-Path -LiteralPath $archivePath) {
-                Remove-Item -LiteralPath $archivePath -Force
-              }
-
-              Add-Type -AssemblyName System.IO.Compression.FileSystem
-              [System.IO.Compression.ZipFile]::CreateFromDirectory($sourceRoot, $archivePath)
+          - task: ArchiveFiles@2
             displayName: Archive sources and build outputs
+            inputs:
+              rootFolderOrFile: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework
+              includeRootFolder: true
+              archiveType: zip
+              archiveFile: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
+              replaceExistingArchive: true
+              verbose: true
 
           - task: BlackDuckDetectTask@10
             displayName: Black Duck scan
@@ -283,15 +320,15 @@ stages:
             inputs:
               BlackDuckScaService: BlackDuckScanner
               DetectVersion: latest
-              DetectFolder: $(Pipeline.Workspace)/detect
+              DetectFolder: $(Pipeline.Workspace)\detect
               DetectArguments: |
                 --detect.project.name=$(Build.Repository.Name)
                 --detect.project.version.name=$(BlackDuckProjectVersion)
                 --detect.project.group.name=DabaconProductsGroup
-                --detect.source.path=$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework
-                --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)/blackduck-input.zip
+                --detect.source.path=$(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework
+                --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)\blackduck-input.zip
                 --detect.cleanup=true
-                --detect.output.path=$(Build.ArtifactStagingDirectory)/blackduck-logs
+                --detect.output.path=$(Build.ArtifactStagingDirectory)\blackduck-logs
                 --detect.detector.search.depth=10
                 --detect.detector.search.continue=true
                 --detect.blackduck.signature.scanner.upload.source.mode=true
@@ -305,10 +342,8 @@ stages:
                 --detect.wait.for.results.timeout=6000000
 
           - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
               $artifactStaging = $env:BUILD_ARTIFACTSTAGINGDIRECTORY
               $paths = @{
-                HasCoverityArtifacts = Test-Path -LiteralPath (Join-Path $repoRoot '.blackduck')
                 HasBlackDuckLogs = Test-Path -LiteralPath (Join-Path $artifactStaging 'blackduck-logs')
                 HasBlackDuckInput = Test-Path -LiteralPath (Join-Path $artifactStaging 'blackduck-input.zip')
               }
@@ -318,13 +353,8 @@ stages:
                 Write-Host "##vso[task.setvariable variable=$($entry.Key)]$value"
                 Write-Host "$($entry.Key): $value"
               }
-            displayName: Detect security artifacts
+            displayName: Detect Black Duck artifacts
             condition: always()
-
-          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/.blackduck
-            artifact: Coverity
-            displayName: Publish Coverity artifacts
-            condition: and(always(), eq(variables.HasCoverityArtifacts, 'true'))
 
           - publish: $(Build.ArtifactStagingDirectory)/blackduck-logs
             artifact: BlackDuckLogs
