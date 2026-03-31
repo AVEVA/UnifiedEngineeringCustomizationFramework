@@ -654,6 +654,45 @@ stages:
             displayName: Diagnose Black Duck network reachability (Ubuntu)
             condition: always()
 
+          - task: Cache@2
+            displayName: Restore JDK cache (Ubuntu)
+            retryCountOnTaskFailure: 3
+            inputs:
+              key: 'jdk | temurin17 | $(Agent.OS) | v1'
+              path: $(Pipeline.Workspace)/JDK-Ubuntu
+              cacheHitVar: JDK_UBUNTU_RESTORED
+
+          - pwsh: |
+              if ($env:JDK_UBUNTU_RESTORED -eq 'true') {
+                Write-Host 'JDK cache restored.'
+                exit 0
+              }
+
+              $workdir = "$(Pipeline.Workspace)/JDK-Ubuntu"
+              $archivePath = Join-Path $workdir 'Temurin17.tar.gz'
+              $url = 'https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.14%2B7/OpenJDK17U-jdk_x64_linux_hotspot_17.0.14_7.tar.gz'
+
+              New-Item -Path $workdir -ItemType Directory -Force | Out-Null
+              Invoke-WebRequest -Uri $url -OutFile $archivePath
+              & tar -xzf $archivePath -C $workdir
+            displayName: Download Temurin JDK 17 (Ubuntu)
+            condition: ne(variables.JDK_UBUNTU_RESTORED, 'true')
+
+          - pwsh: |
+              $jdkFolder = Get-ChildItem -Path "$(Pipeline.Workspace)/JDK-Ubuntu" -Directory |
+                Where-Object { $_.Name -like 'jdk-17*' -or $_.Name -like 'jdk17*' } |
+                Select-Object -First 1
+
+              if (-not $jdkFolder) {
+                throw 'Unable to locate extracted Temurin JDK 17 folder under $(Pipeline.Workspace)/JDK-Ubuntu.'
+              }
+
+              $javaHome = $jdkFolder.FullName
+              Write-Host "##vso[task.setvariable variable=JAVA_HOME]$javaHome"
+              Write-Host "##vso[task.prependpath]$javaHome/bin"
+              & "$javaHome/bin/java" -version
+            displayName: Configure JAVA_HOME (Ubuntu)
+
           - pwsh: |
               $detectRoot = "$(Pipeline.Workspace)/detect-ubuntu"
               $outputPath = "$(Build.ArtifactStagingDirectory)/blackduck-logs-ubuntu"
@@ -694,6 +733,7 @@ stages:
             retryCountOnTaskFailure: 3
             env:
               BLACKDUCK_ACCESS_TOKEN: $(BLACKDUCK_ACCESS_TOKEN)
+              JAVA_HOME: $(JAVA_HOME)
 
           - pwsh: |
               $artifactStaging = $env:BUILD_ARTIFACTSTAGINGDIRECTORY
