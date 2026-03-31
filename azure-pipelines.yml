@@ -25,6 +25,9 @@ parameters:
   - name: EnableUbuntuBlackDuckComparison
     type: string
     default: "false"
+  - name: EnableComponentTemplateBlackDuckComparison
+    type: string
+    default: "false"
 
 variables:
   - template: variables.yml@Templates
@@ -647,3 +650,61 @@ stages:
             artifact: BlackDuckInputUbuntu
             displayName: Publish Black Duck input archive (Ubuntu)
             condition: and(always(), eq(variables.HasBlackDuckInputUbuntu, 'true'))
+
+  - stage: BuildWithShims
+    displayName: Build With Shims
+    dependsOn: HostedTests
+    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }}, ${{ eq(parameters.EnableComponentTemplateBlackDuckComparison, 'true') }})
+    jobs:
+      - job: BuildWithShims
+        displayName: Build With Shims
+        timeoutInMinutes: "120"
+        pool:
+          name: Technology-Microsoft-Hosted-Ubuntu
+          demands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
+        container: mcr.microsoft.com/dotnet/sdk:9.0
+        workspace:
+          clean: all
+        steps:
+          - checkout: self
+            fetchDepth: "0"
+
+          - checkout: Templates
+            fetchDepth: "1"
+
+          - task: UseDotNet@2
+            displayName: Ensure .NET 9 SDK for shim build
+            retryCountOnTaskFailure: 3
+            inputs:
+              packageType: sdk
+              version: 9.0.x
+
+          - pwsh: |
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              & (Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
+            displayName: Build template and example projects with fake UE references
+
+          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework
+            artifact: Source
+            displayName: Publish Source artifact for component template comparison
+
+          - publish: $(Pipeline.Workspace)/s/Templates
+            artifact: Templates
+            displayName: Publish Templates artifact for component template comparison
+
+          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/shims/artifacts/Release
+            artifact: Build.Release
+            displayName: Publish build artifact for component template comparison
+
+  - stage: ComponentTemplateBlackDuckComparison
+    displayName: Component Template Black Duck Comparison
+    dependsOn: BuildWithShims
+    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }}, ${{ eq(parameters.EnableComponentTemplateBlackDuckComparison, 'true') }})
+    jobs:
+      - template: component-blackduck.yml@Templates
+        parameters:
+          BuildArtifact: Build.Release
+          BlackDuckGroup: DabaconGroup
+          IsIPR: false
