@@ -801,7 +801,29 @@ stages:
               & (Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
             displayName: Build template and example projects with fake UE references
 
-          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework
+          - pwsh: |
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              $preparedRoot = Join-Path $env:PIPELINE_WORKSPACE 'prepared-component-source'
+              $preparedSource = Join-Path $preparedRoot 'Source'
+              $preparedBuildRelease = Join-Path $preparedSource 'Build/Release'
+              $shimArtifacts = Join-Path $repoRoot 'shims/artifacts/Release'
+
+              if (Test-Path -LiteralPath $preparedRoot) {
+                Remove-Item -LiteralPath $preparedRoot -Recurse -Force
+              }
+
+              New-Item -Path $preparedSource -ItemType Directory -Force | Out-Null
+              Copy-Item -Path (Join-Path $repoRoot '*') -Destination $preparedSource -Recurse -Force
+
+              if (Test-Path -LiteralPath $shimArtifacts) {
+                New-Item -Path $preparedBuildRelease -ItemType Directory -Force | Out-Null
+                Copy-Item -Path (Join-Path $shimArtifacts '*') -Destination $preparedBuildRelease -Recurse -Force
+              }
+
+              Write-Host "Prepared component-template source artifact at $preparedSource"
+            displayName: Prepare component-style Source artifact
+
+          - publish: $(Pipeline.Workspace)/prepared-component-source/Source
             artifact: Source
             displayName: Publish Source artifact for component template comparison
 
@@ -823,6 +845,7 @@ stages:
           BuildArtifact: Build.Release
           BlackDuckGroup: DabaconGroup
           IsIPR: false
+          ProjectName: $(BlackDuckProjectName)
           UbuntuPoolName: Technology-Microsoft-Hosted-Ubuntu
           UbuntuPoolDemands:
             - ImageOverride -equals ubuntu-latest
