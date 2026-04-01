@@ -54,8 +54,55 @@ pr:
       - main
 
 stages:
+  - stage: InitialiseSource
+    displayName: Initialise Source
+    jobs:
+      - job: Source
+        displayName: Publish Source
+        pool:
+          name: Technology-Microsoft-Hosted-Ubuntu
+          demands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
+        container: mcr.microsoft.com/dotnet/sdk:9.0
+        workspace:
+          clean: all
+        steps:
+          - checkout: self
+            fetchDepth: "0"
+            path: Source
+
+          - checkout: Templates
+            fetchDepth: "1"
+            path: Templates
+
+          - pwsh: |
+              $sourceRoot = "$(Pipeline.Workspace)/Source"
+              $probeRoot = Join-Path $sourceRoot 'detector-coverage-probe'
+
+              New-Item -Path $probeRoot -ItemType Directory -Force | Out-Null
+              $packagesConfig = @(
+                '<?xml version="1.0" encoding="utf-8"?>'
+                '<packages>'
+                '  <package id="Newtonsoft.Json" version="13.0.3" targetFramework="net481" />'
+                '</packages>'
+              ) -join "`n"
+              Set-Content -LiteralPath (Join-Path $probeRoot 'packages.config') -Value $packagesConfig -Encoding utf8
+
+              New-Item -Path (Join-Path $sourceRoot '.artifactignore') -ItemType File -Force | Out-Null
+            displayName: Prepare Source artifact
+
+          - publish: $(Pipeline.Workspace)/Source
+            artifact: Source
+            displayName: Publish Source
+
+          - publish: $(Pipeline.Workspace)/Templates
+            artifact: Templates
+            displayName: Publish Templates
+
   - stage: HostedTests
     displayName: Hosted Tests
+    dependsOn: InitialiseSource
     jobs:
       - job: Pester
         displayName: Pester
@@ -68,8 +115,10 @@ stages:
         workspace:
           clean: all
         steps:
-          - checkout: self
-            fetchDepth: "0"
+          - download: current
+            artifact: Source
+            displayName: Download Source artifact
+            patterns: "**"
 
           - pwsh: |
               Write-Host "PowerShell version: $($PSVersionTable.PSVersion)"
@@ -100,10 +149,13 @@ stages:
           - pwsh: |
               ./scripts/Tests/Run-Tests.ps1 -Quick
             displayName: Run tests
+            workingDirectory: $(Pipeline.Workspace)/Source
 
   - stage: CoverityValidation
     displayName: Coverity Validation
-    dependsOn: HostedTests
+    dependsOn:
+      - InitialiseSource
+      - HostedTests
     condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
       - job: CoverityScan
@@ -118,11 +170,15 @@ stages:
         workspace:
           clean: all
         steps:
-          - checkout: self
-            fetchDepth: "0"
+          - download: current
+            artifact: Source
+            displayName: Download Source artifact
+            patterns: "**"
 
-          - checkout: Templates
-            fetchDepth: "1"
+          - download: current
+            artifact: Templates
+            displayName: Download Templates artifact
+            patterns: "**"
 
           - pwsh: |
               dotnet --list-sdks
@@ -140,12 +196,12 @@ stages:
             displayName: Show .NET SDK info
 
           - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
               & (Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
             displayName: Build template and example projects with fake UE references
 
           - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
               $paths = @{
                 HasShimSources = Test-Path -LiteralPath (Join-Path $repoRoot 'shims')
                 HasShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot 'shims/shim-projects.psd1')
@@ -161,29 +217,29 @@ stages:
             displayName: Detect shim artifacts
             condition: always()
 
-          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/shims
+          - publish: $(Pipeline.Workspace)/Source/shims
             artifact: ShimSources
             displayName: Publish shim sources
             condition: and(always(), eq(variables.HasShimSources, 'true'))
 
-          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/shims/shim-projects.psd1
+          - publish: $(Pipeline.Workspace)/Source/shims/shim-projects.psd1
             artifact: ShimManifest
             displayName: Publish shim manifest
             condition: and(always(), eq(variables.HasShimManifest, 'true'))
 
-          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/.tmp/generated-shims
+          - publish: $(Pipeline.Workspace)/Source/.tmp/generated-shims
             artifact: GeneratedShimProjects
             displayName: Publish generated shim project files
             condition: and(always(), eq(variables.HasGeneratedShimProjects, 'true'))
 
-          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/shims/artifacts/Release
+          - publish: $(Pipeline.Workspace)/Source/shims/artifacts/Release
             artifact: ShimAssemblies
             displayName: Publish compiled shim assemblies
             condition: and(always(), eq(variables.HasShimAssemblies, 'true'))
 
           - pwsh: |
               $pwshPath = if ($IsLinux) { '/usr/bin/pwsh' } else { (Get-Command pwsh -ErrorAction Stop).Source }
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
               $fakeCompileScriptPath = Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1'
 
               $branchName = "$env:BUILD_SOURCEBRANCH" -replace '^refs/heads/', ''
@@ -258,7 +314,7 @@ stages:
               POLARIS_HOME: $(Pipeline.Workspace)/Coverity-CLI
 
           - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
               $paths = @{
                 HasCoverityArtifacts = Test-Path -LiteralPath (Join-Path $repoRoot '.blackduck')
               }
@@ -271,14 +327,16 @@ stages:
             displayName: Detect security artifacts
             condition: always()
 
-          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/.blackduck
+          - publish: $(Pipeline.Workspace)/Source/.blackduck
             artifact: Coverity
             displayName: Publish Coverity artifacts
             condition: and(always(), eq(variables.HasCoverityArtifacts, 'true'))
 
   - stage: BuildWithShims
     displayName: Build With Shims
-    dependsOn: HostedTests
+    dependsOn:
+      - InitialiseSource
+      - HostedTests
     condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
       - job: BuildWithShims
@@ -293,11 +351,15 @@ stages:
         workspace:
           clean: all
         steps:
-          - checkout: self
-            fetchDepth: "0"
+          - download: current
+            artifact: Source
+            displayName: Download Source artifact
+            patterns: "**"
 
-          - checkout: Templates
-            fetchDepth: "1"
+          - download: current
+            artifact: Templates
+            displayName: Download Templates artifact
+            patterns: "**"
 
           - task: UseDotNet@2
             displayName: Ensure .NET 9 SDK for shim build
@@ -307,55 +369,11 @@ stages:
               version: 9.0.x
 
           - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
               & (Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
             displayName: Build template and example projects with fake UE references
 
-          - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
-              $preparedRoot = Join-Path $env:PIPELINE_WORKSPACE 'prepared-component-source'
-              $preparedSource = Join-Path $preparedRoot 'Source'
-              $preparedBuildRelease = Join-Path $preparedSource 'Build/Release'
-              $shimArtifacts = Join-Path $repoRoot 'shims/artifacts/Release'
-              $probeRoot = Join-Path $preparedSource 'detector-coverage-probe'
-
-              if (Test-Path -LiteralPath $preparedRoot) {
-                Remove-Item -LiteralPath $preparedRoot -Recurse -Force
-              }
-
-              New-Item -Path $preparedSource -ItemType Directory -Force | Out-Null
-              Get-ChildItem -Path $repoRoot -Force | ForEach-Object {
-                Copy-Item -LiteralPath $_.FullName -Destination $preparedSource -Recurse -Force
-              }
-
-              if (Test-Path -LiteralPath $shimArtifacts) {
-                New-Item -Path $preparedBuildRelease -ItemType Directory -Force | Out-Null
-                Copy-Item -Path (Join-Path $shimArtifacts '*') -Destination $preparedBuildRelease -Recurse -Force
-              }
-
-              New-Item -Path $probeRoot -ItemType Directory -Force | Out-Null
-              $packagesConfig = @(
-                '<?xml version="1.0" encoding="utf-8"?>'
-                '<packages>'
-                '  <package id="Newtonsoft.Json" version="13.0.3" targetFramework="net481" />'
-                '</packages>'
-              ) -join "`n"
-              Set-Content -LiteralPath (Join-Path $probeRoot 'packages.config') -Value $packagesConfig -Encoding utf8
-
-              New-Item -Path (Join-Path $preparedSource '.artifactignore') -ItemType File -Force | Out-Null
-
-              Write-Host "Prepared component-template source artifact at $preparedSource"
-            displayName: Prepare component-style Source artifact
-
-          - publish: $(Pipeline.Workspace)/prepared-component-source/Source
-            artifact: Source
-            displayName: Publish Source artifact for Black Duck scans
-
-          - publish: $(Pipeline.Workspace)/s/Templates
-            artifact: Templates
-            displayName: Publish Templates artifact for component template comparison
-
-          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/shims/artifacts/Release
+          - publish: $(Pipeline.Workspace)/Source/shims/artifacts/Release
             artifact: Build.Release
             displayName: Publish build artifact for component template comparison
 
