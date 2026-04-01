@@ -276,9 +276,92 @@ stages:
             displayName: Publish Coverity artifacts
             condition: and(always(), eq(variables.HasCoverityArtifacts, 'true'))
 
+  - stage: BuildWithShims
+    displayName: Build With Shims
+    dependsOn: HostedTests
+    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
+    jobs:
+      - job: BuildWithShims
+        displayName: Build With Shims
+        timeoutInMinutes: "120"
+        pool:
+          name: Technology-Microsoft-Hosted-Ubuntu
+          demands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
+        container: mcr.microsoft.com/dotnet/sdk:9.0
+        workspace:
+          clean: all
+        steps:
+          - checkout: self
+            fetchDepth: "0"
+
+          - checkout: Templates
+            fetchDepth: "1"
+
+          - task: UseDotNet@2
+            displayName: Ensure .NET 9 SDK for shim build
+            retryCountOnTaskFailure: 3
+            inputs:
+              packageType: sdk
+              version: 9.0.x
+
+          - pwsh: |
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              & (Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
+            displayName: Build template and example projects with fake UE references
+
+          - pwsh: |
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
+              $preparedRoot = Join-Path $env:PIPELINE_WORKSPACE 'prepared-component-source'
+              $preparedSource = Join-Path $preparedRoot 'Source'
+              $preparedBuildRelease = Join-Path $preparedSource 'Build/Release'
+              $shimArtifacts = Join-Path $repoRoot 'shims/artifacts/Release'
+              $probeRoot = Join-Path $preparedSource 'detector-coverage-probe'
+
+              if (Test-Path -LiteralPath $preparedRoot) {
+                Remove-Item -LiteralPath $preparedRoot -Recurse -Force
+              }
+
+              New-Item -Path $preparedSource -ItemType Directory -Force | Out-Null
+              Get-ChildItem -Path $repoRoot -Force | ForEach-Object {
+                Copy-Item -LiteralPath $_.FullName -Destination $preparedSource -Recurse -Force
+              }
+
+              if (Test-Path -LiteralPath $shimArtifacts) {
+                New-Item -Path $preparedBuildRelease -ItemType Directory -Force | Out-Null
+                Copy-Item -Path (Join-Path $shimArtifacts '*') -Destination $preparedBuildRelease -Recurse -Force
+              }
+
+              New-Item -Path $probeRoot -ItemType Directory -Force | Out-Null
+              $packagesConfig = @(
+                '<?xml version="1.0" encoding="utf-8"?>'
+                '<packages>'
+                '  <package id="Newtonsoft.Json" version="13.0.3" targetFramework="net481" />'
+                '</packages>'
+              ) -join "`n"
+              Set-Content -LiteralPath (Join-Path $probeRoot 'packages.config') -Value $packagesConfig -Encoding utf8
+
+              New-Item -Path (Join-Path $preparedSource '.artifactignore') -ItemType File -Force | Out-Null
+
+              Write-Host "Prepared component-template source artifact at $preparedSource"
+            displayName: Prepare component-style Source artifact
+
+          - publish: $(Pipeline.Workspace)/prepared-component-source/Source
+            artifact: Source
+            displayName: Publish Source artifact for Black Duck scans
+
+          - publish: $(Pipeline.Workspace)/s/Templates
+            artifact: Templates
+            displayName: Publish Templates artifact for component template comparison
+
+          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/shims/artifacts/Release
+            artifact: Build.Release
+            displayName: Publish build artifact for component template comparison
+
   - stage: BlackDuckValidation
     displayName: Black Duck Validation
-    dependsOn: HostedTests
+    dependsOn: BuildWithShims
     condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
       - job: BlackDuckInitialisation
@@ -299,21 +382,23 @@ stages:
 
           - pwsh: |
               $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
-              $templatesPostfix = ($env:DOBUILDANALYSIS -eq 'true' -and $templatesBranch -and $templatesBranch -ne 'main') `
+              $templatesPostfix = ($templatesBranch -and $templatesBranch -ne 'main') `
                 ? "@$($templatesBranch)" `
                 : ''
 
               $branchVersion = "$env:BUILD_SOURCEBRANCHNAME$templatesPostfix"
 
               if ($env:BUILD_REASON -eq 'PullRequest' -and $env:SYSTEM_PULLREQUEST_PULLREQUESTID) {
-                $semanticVersion = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)$templatesPostfix"
-                $ubuntuComparisonVersion = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)-ubuntu$templatesPostfix"
+                $baseSemanticVersion = "pr-$($env:SYSTEM_PULLREQUEST_PULLREQUESTID)-$($env:BUILD_BUILDID)"
               }
               else {
                 $branchName = $env:BUILD_SOURCEBRANCHNAME -replace '[^A-Za-z0-9._-]', '-'
-                $semanticVersion = "$branchName-$($env:BUILD_BUILDID)$templatesPostfix"
-                $ubuntuComparisonVersion = "$branchName-$($env:BUILD_BUILDID)-ubuntu$templatesPostfix"
+                $baseSemanticVersion = "$branchName-$($env:BUILD_BUILDID)"
               }
+
+              $semanticVersion = "$baseSemanticVersion-windows$templatesPostfix"
+              $ubuntuComparisonVersion = "$baseSemanticVersion-linux$templatesPostfix"
+              $componentComparisonVersion = "$baseSemanticVersion-components$templatesPostfix"
 
               Write-Host "##vso[task.setvariable variable=BranchVersion]$branchVersion"
               Write-Host "##vso[task.setvariable variable=BranchVersion;isOutput=true]$branchVersion"
@@ -321,6 +406,8 @@ stages:
               Write-Host "##vso[task.setvariable variable=SemanticVersion;isOutput=true]$semanticVersion"
               Write-Host "##vso[task.setvariable variable=UbuntuComparisonVersion]$ubuntuComparisonVersion"
               Write-Host "##vso[task.setvariable variable=UbuntuComparisonVersion;isOutput=true]$ubuntuComparisonVersion"
+              Write-Host "##vso[task.setvariable variable=ComponentComparisonVersion]$componentComparisonVersion"
+              Write-Host "##vso[task.setvariable variable=ComponentComparisonVersion;isOutput=true]$componentComparisonVersion"
             displayName: Calculate Black Duck versions
             name: CalculateVersion
 
@@ -466,11 +553,10 @@ stages:
           - name: SemanticVersion
             value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.SemanticVersion'] ]
         steps:
-          - checkout: self
-            fetchDepth: "0"
-
-          - checkout: Templates
-            fetchDepth: "1"
+          - download: current
+            artifact: Source
+            displayName: Download Source artifact
+            patterns: "**"
 
           - pwsh: |
               $workdir = "$(Pipeline.Workspace)\JDK"
@@ -511,7 +597,7 @@ stages:
           - task: ArchiveFiles@2
             displayName: Archive sources and build outputs
             inputs:
-              rootFolderOrFile: $(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework
+              rootFolderOrFile: $(Pipeline.Workspace)\Source
               includeRootFolder: true
               archiveType: zip
               archiveFile: $(Build.ArtifactStagingDirectory)\blackduck-input.zip
@@ -528,7 +614,7 @@ stages:
               DetectArguments: |
                 --detect.project.name=$(BlackDuckProjectName)
                 --detect.project.version.name=$(SemanticVersion)
-                --detect.source.path=$(Pipeline.Workspace)\s\UnifiedEngineeringCustomizationFramework
+                --detect.source.path=$(Pipeline.Workspace)\Source
                 --detect.binary.scan.file.path=$(Build.ArtifactStagingDirectory)\blackduck-input.zip
                 --detect.cleanup=true
                 --detect.output.path=$(Build.ArtifactStagingDirectory)\blackduck-logs
@@ -589,14 +675,13 @@ stages:
           - name: UbuntuComparisonVersion
             value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.UbuntuComparisonVersion'] ]
         steps:
-          - checkout: self
-            fetchDepth: "0"
-
-          - checkout: Templates
-            fetchDepth: "1"
+          - download: current
+            artifact: Source
+            displayName: Download Source artifact
+            patterns: "**"
 
           - pwsh: |
-              $sourceRoot = "$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework"
+              $sourceRoot = "$(Pipeline.Workspace)/Source"
               $archivePath = "$(Build.ArtifactStagingDirectory)/blackduck-input-ubuntu.zip"
 
               if (Test-Path -LiteralPath $archivePath) {
@@ -697,7 +782,7 @@ stages:
               $detectRoot = "$(Pipeline.Workspace)/detect-ubuntu"
               $outputPath = "$(Build.ArtifactStagingDirectory)/blackduck-logs-ubuntu"
               $detectScript = Join-Path $detectRoot 'detect10.sh'
-              $sourcePath = "$(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework"
+              $sourcePath = "$(Pipeline.Workspace)/Source"
               $binaryScanPath = "$(Build.ArtifactStagingDirectory)/blackduck-input-ubuntu.zip"
 
               New-Item -Path $detectRoot -ItemType Directory -Force | Out-Null
@@ -766,75 +851,6 @@ stages:
             displayName: Publish Black Duck network diagnostics (Ubuntu)
             condition: and(always(), eq(variables.HasBlackDuckNetworkDiagnosticsUbuntu, 'true'))
 
-  - stage: BuildWithShims
-    displayName: Build With Shims
-    dependsOn: HostedTests
-    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }}, ${{ eq(parameters.EnableComponentTemplateBlackDuckComparison, 'true') }})
-    jobs:
-      - job: BuildWithShims
-        displayName: Build With Shims
-        timeoutInMinutes: "120"
-        pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
-          demands:
-            - ImageOverride -equals ubuntu-latest
-            - WorkFolder -equals /mnt/storage/sdc/storage
-        container: mcr.microsoft.com/dotnet/sdk:9.0
-        workspace:
-          clean: all
-        steps:
-          - checkout: self
-            fetchDepth: "0"
-
-          - checkout: Templates
-            fetchDepth: "1"
-
-          - task: UseDotNet@2
-            displayName: Ensure .NET 9 SDK for shim build
-            retryCountOnTaskFailure: 3
-            inputs:
-              packageType: sdk
-              version: 9.0.x
-
-          - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
-              & (Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
-            displayName: Build template and example projects with fake UE references
-
-          - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 's/UnifiedEngineeringCustomizationFramework'
-              $preparedRoot = Join-Path $env:PIPELINE_WORKSPACE 'prepared-component-source'
-              $preparedSource = Join-Path $preparedRoot 'Source'
-              $preparedBuildRelease = Join-Path $preparedSource 'Build/Release'
-              $shimArtifacts = Join-Path $repoRoot 'shims/artifacts/Release'
-
-              if (Test-Path -LiteralPath $preparedRoot) {
-                Remove-Item -LiteralPath $preparedRoot -Recurse -Force
-              }
-
-              New-Item -Path $preparedSource -ItemType Directory -Force | Out-Null
-              Copy-Item -Path (Join-Path $repoRoot '*') -Destination $preparedSource -Recurse -Force
-
-              if (Test-Path -LiteralPath $shimArtifacts) {
-                New-Item -Path $preparedBuildRelease -ItemType Directory -Force | Out-Null
-                Copy-Item -Path (Join-Path $shimArtifacts '*') -Destination $preparedBuildRelease -Recurse -Force
-              }
-
-              Write-Host "Prepared component-template source artifact at $preparedSource"
-            displayName: Prepare component-style Source artifact
-
-          - publish: $(Pipeline.Workspace)/prepared-component-source/Source
-            artifact: Source
-            displayName: Publish Source artifact for component template comparison
-
-          - publish: $(Pipeline.Workspace)/s/Templates
-            artifact: Templates
-            displayName: Publish Templates artifact for component template comparison
-
-          - publish: $(Pipeline.Workspace)/s/UnifiedEngineeringCustomizationFramework/shims/artifacts/Release
-            artifact: Build.Release
-            displayName: Publish build artifact for component template comparison
-
   - stage: ComponentTemplateBlackDuckComparison
     displayName: Component Template Black Duck Comparison
     dependsOn: BuildWithShims
@@ -846,6 +862,7 @@ stages:
           BlackDuckGroup: DabaconGroup
           IsIPR: false
           ProjectName: $(BlackDuckProjectName)
+          PackageVersion: $(Build.SourceBranchName)-$(Build.BuildId)-components
           UbuntuPoolName: Technology-Microsoft-Hosted-Ubuntu
           UbuntuPoolDemands:
             - ImageOverride -equals ubuntu-latest
