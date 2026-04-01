@@ -100,6 +100,51 @@ stages:
             artifact: Templates
             displayName: Publish Templates
 
+  - stage: BuildWithShims
+    displayName: Build With Shims
+    dependsOn: InitialiseSource
+    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
+    jobs:
+      - job: BuildWithShims
+        displayName: Build With Shims
+        timeoutInMinutes: "120"
+        pool:
+          name: Technology-Microsoft-Hosted-Ubuntu
+          demands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
+        container: mcr.microsoft.com/dotnet/sdk:9.0
+        workspace:
+          clean: all
+        steps:
+          - template: ../_templates/steps/retrieve-source.yml@Templates
+            parameters:
+              IsIPR: false
+              ArtifactName: Source
+              DownloadPath: $(Pipeline.Workspace)/Source
+              FetchDepth: 0
+
+          - download: current
+            artifact: Templates
+            displayName: Download Templates artifact
+            patterns: "**"
+
+          - task: UseDotNet@2
+            displayName: Ensure .NET 9 SDK for shim build
+            retryCountOnTaskFailure: 3
+            inputs:
+              packageType: sdk
+              version: 9.0.x
+
+          - pwsh: |
+              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
+              & (Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
+            displayName: Build template and example projects with fake UE references
+
+          - publish: $(Pipeline.Workspace)/Source/shims/artifacts/Release
+            artifact: Build.Release
+            displayName: Publish build artifact for component template comparison
+
   - stage: HostedTests
     displayName: Hosted Tests
     dependsOn: InitialiseSource
@@ -115,10 +160,12 @@ stages:
         workspace:
           clean: all
         steps:
-          - download: current
-            artifact: Source
-            displayName: Download Source artifact
-            patterns: "**"
+          - template: ../_templates/steps/retrieve-source.yml@Templates
+            parameters:
+              IsIPR: false
+              ArtifactName: Source
+              DownloadPath: $(Pipeline.Workspace)/Source
+              FetchDepth: 0
 
           - pwsh: |
               Write-Host "PowerShell version: $($PSVersionTable.PSVersion)"
@@ -151,11 +198,9 @@ stages:
             displayName: Run tests
             workingDirectory: $(Pipeline.Workspace)/Source
 
-  - stage: CoverityValidation
-    displayName: Coverity Validation
-    dependsOn:
-      - InitialiseSource
-      - HostedTests
+  - stage: Coverity
+    displayName: Coverity
+    dependsOn: InitialiseSource
     condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
       - job: CoverityScan
@@ -170,10 +215,12 @@ stages:
         workspace:
           clean: all
         steps:
-          - download: current
-            artifact: Source
-            displayName: Download Source artifact
-            patterns: "**"
+          - template: ../_templates/steps/retrieve-source.yml@Templates
+            parameters:
+              IsIPR: false
+              ArtifactName: Source
+              DownloadPath: $(Pipeline.Workspace)/Source
+              FetchDepth: 0
 
           - download: current
             artifact: Templates
@@ -332,53 +379,8 @@ stages:
             displayName: Publish Coverity artifacts
             condition: and(always(), eq(variables.HasCoverityArtifacts, 'true'))
 
-  - stage: BuildWithShims
-    displayName: Build With Shims
-    dependsOn:
-      - InitialiseSource
-      - HostedTests
-    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
-    jobs:
-      - job: BuildWithShims
-        displayName: Build With Shims
-        timeoutInMinutes: "120"
-        pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
-          demands:
-            - ImageOverride -equals ubuntu-latest
-            - WorkFolder -equals /mnt/storage/sdc/storage
-        container: mcr.microsoft.com/dotnet/sdk:9.0
-        workspace:
-          clean: all
-        steps:
-          - download: current
-            artifact: Source
-            displayName: Download Source artifact
-            patterns: "**"
-
-          - download: current
-            artifact: Templates
-            displayName: Download Templates artifact
-            patterns: "**"
-
-          - task: UseDotNet@2
-            displayName: Ensure .NET 9 SDK for shim build
-            retryCountOnTaskFailure: 3
-            inputs:
-              packageType: sdk
-              version: 9.0.x
-
-          - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
-              & (Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
-            displayName: Build template and example projects with fake UE references
-
-          - publish: $(Pipeline.Workspace)/Source/shims/artifacts/Release
-            artifact: Build.Release
-            displayName: Publish build artifact for component template comparison
-
-  - stage: BlackDuckValidation
-    displayName: Black Duck Validation
+  - stage: BlackDuck
+    displayName: Black Duck
     dependsOn: BuildWithShims
     condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
@@ -571,10 +573,12 @@ stages:
           - name: SemanticVersion
             value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.SemanticVersion'] ]
         steps:
-          - download: current
-            artifact: Source
-            displayName: Download Source artifact
-            patterns: "**"
+          - template: ../_templates/steps/retrieve-source.yml@Templates
+            parameters:
+              IsIPR: false
+              ArtifactName: Source
+              DownloadPath: $(Pipeline.Workspace)/Source
+              FetchDepth: 0
 
           - pwsh: |
               $workdir = "$(Pipeline.Workspace)\JDK"
@@ -693,10 +697,12 @@ stages:
           - name: UbuntuComparisonVersion
             value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.UbuntuComparisonVersion'] ]
         steps:
-          - download: current
-            artifact: Source
-            displayName: Download Source artifact
-            patterns: "**"
+          - template: ../_templates/steps/retrieve-source.yml@Templates
+            parameters:
+              IsIPR: false
+              ArtifactName: Source
+              DownloadPath: $(Pipeline.Workspace)/Source
+              FetchDepth: 0
 
           - pwsh: |
               $sourceRoot = "$(Pipeline.Workspace)/Source"
