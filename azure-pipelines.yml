@@ -117,7 +117,7 @@ stages:
         workspace:
           clean: all
         steps:
-          - template: ../_templates/steps/retrieve-source.yml@Templates
+          - template: steps/retrieve-source.yml@Templates
             parameters:
               IsIPR: false
               ArtifactName: Source
@@ -160,7 +160,7 @@ stages:
         workspace:
           clean: all
         steps:
-          - template: ../_templates/steps/retrieve-source.yml@Templates
+          - template: steps/retrieve-source.yml@Templates
             parameters:
               IsIPR: false
               ArtifactName: Source
@@ -215,7 +215,7 @@ stages:
         workspace:
           clean: all
         steps:
-          - template: ../_templates/steps/retrieve-source.yml@Templates
+          - template: steps/retrieve-source.yml@Templates
             parameters:
               IsIPR: false
               ArtifactName: Source
@@ -573,7 +573,7 @@ stages:
           - name: SemanticVersion
             value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.SemanticVersion'] ]
         steps:
-          - template: ../_templates/steps/retrieve-source.yml@Templates
+          - template: steps/retrieve-source.yml@Templates
             parameters:
               IsIPR: false
               ArtifactName: Source
@@ -697,7 +697,7 @@ stages:
           - name: UbuntuComparisonVersion
             value: $[ dependencies.BlackDuckInitialisation.outputs['CalculateVersion.UbuntuComparisonVersion'] ]
         steps:
-          - template: ../_templates/steps/retrieve-source.yml@Templates
+          - template: steps/retrieve-source.yml@Templates
             parameters:
               IsIPR: false
               ArtifactName: Source
