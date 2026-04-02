@@ -221,7 +221,7 @@ namespace WebEndpointAddInTemplate
                 }
             };
 
-            using (var client = new HttpClient(handler))
+            using (HttpClient client = new HttpClient(handler, disposeHandler: true))
             {
                 client.Timeout = TimeSpan.FromSeconds(30);
                 client.DefaultRequestHeaders.Add("User-Agent", "AVEVA-UE-Customization/1.0");
