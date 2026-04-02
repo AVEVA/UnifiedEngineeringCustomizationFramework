@@ -17,10 +17,6 @@ resources:
       type: git
       name: Technology/Templates
       ref: refs/heads/main
-    - repository: TemplatesCustom
-      type: git
-      name: Dabacon Products/Templates
-      ref: refs/heads/feature/uecf-blackduck-pool-params
 
 parameters:
   - name: EnableSecurityValidation
@@ -607,7 +603,7 @@ stages:
               SourceVersion: $(BranchVersion)
               TargetVersion: $(UbuntuComparisonVersion)
               Phase: PLANNING
-              RemoveTargetVersion: true
+              RemoveTargetVersion: false
 
       - job: BlackDuckScan
         displayName: Black Duck Scan
@@ -1092,7 +1088,7 @@ stages:
     dependsOn: BuildWithShims
     condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }}, ${{ eq(parameters.EnableComponentTemplateBlackDuckComparison, 'true') }})
     jobs:
-      - template: component-blackduck.yml@TemplatesCustom
+      - template: component-blackduck.yml@Templates
         parameters:
           BuildArtifact: Build.Release
           BlackDuckGroup: DabaconGroup
