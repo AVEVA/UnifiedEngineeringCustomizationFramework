@@ -1095,10 +1095,3 @@ stages:
           IsIPR: false
           ProjectName: $(BlackDuckProjectName)
           PackageVersion: $(Build.SourceBranchName)-$(Build.BuildId)-components
-          UbuntuPoolName: Technology-Microsoft-Hosted-Ubuntu
-          UbuntuPoolDemands:
-            - ImageOverride -equals ubuntu-latest
-            - WorkFolder -equals /mnt/storage/sdc/storage
-          WindowsPoolName: Technology-Microsoft-Hosted-Windows
-          WindowsPoolDemands:
-            - ImageOverride -equals windows-latest
