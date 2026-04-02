@@ -6,7 +6,7 @@
 # The hosted test stage can run immediately on the Technology stateful hosted pools.
 # The security stage remains opt-in, but now uses the hosted-compatible fake-compile flow
 # on the Technology stateful hosted Ubuntu pool instead of generic vmImage selection.
-# Templates is consumed directly from Dabacon Products to avoid fork drift.
+# Templates is consumed from Technology/Templates.
 # The Technology project still needs:
 # - a self-hosted Windows pool with UE installed and MSBuild available
 # - service connections named `Coverity on Polaris` and `BlackDuckScanner`
@@ -15,7 +15,7 @@ resources:
   repositories:
     - repository: Templates
       type: git
-      name: Dabacon Products/Templates
+      name: Technology/Templates
       ref: refs/heads/main
 
 parameters:
