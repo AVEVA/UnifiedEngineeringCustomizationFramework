@@ -12,8 +12,8 @@
     <ProjectGuid>{7E5C9A12-F4D8-4B3E-8F2C-1A9E6B7C8D4F}</ProjectGuid>
     <OutputType>Library</OutputType>
     <AppDesignerFolder>Properties</AppDesignerFolder>
-    <RootNamespace>ConnectWebEndpointAddInTemplate</RootNamespace>
-    <AssemblyName>ConnectWebEndpointAddInTemplate</AssemblyName>
+    <RootNamespace>WebEndpointAddInTemplate</RootNamespace>
+    <AssemblyName>WebEndpointAddInTemplate</AssemblyName>
     <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>
   </PropertyGroup>
   <PropertyGroup>
@@ -64,24 +64,24 @@
     <Reference Include="Newtonsoft.Json" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="ConnectWebEndpointAddInTemplate.cs" />
-    <Compile Include="ConnectWebEndpointAddInTemplateControl.cs">
+    <Compile Include="WebEndpointAddInTemplate.cs" />
+    <Compile Include="WebEndpointAddInTemplateControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
-    <Compile Include="ShowConnectWebEndpointAddInTemplateCommand.cs" />
+    <Compile Include="ShowWebEndpointAddInTemplateCommand.cs" />
     <Compile Include="AssemblyInfo.cs" />
   </ItemGroup>
   <ItemGroup>
     <Folder Include="Properties\" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="ConnectWebEndpointAddInTemplateControl.resx">
-      <DependentUpon>ConnectWebEndpointAddInTemplateControl.cs</DependentUpon>
+    <EmbeddedResource Include="WebEndpointAddInTemplateControl.resx">
+      <DependentUpon>WebEndpointAddInTemplateControl.cs</DependentUpon>
     </EmbeddedResource>
   </ItemGroup>
   <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
   <PropertyGroup>
     <PostBuildEvent>copy /Y "$(TargetPath)" "$(CAF_ADDINS_PATH)$(TargetFileName)"
-copy /Y "$(ProjectDir)ConnectWebEndpointAddInTemplate.uic" "$(CAF_ADDINS_PATH)ConnectWebEndpointAddInTemplate.uic"</PostBuildEvent>
+copy /Y "$(ProjectDir)WebEndpointAddInTemplate.uic" "$(CAF_ADDINS_PATH)WebEndpointAddInTemplate.uic"</PostBuildEvent>
   </PropertyGroup>
 </Project>

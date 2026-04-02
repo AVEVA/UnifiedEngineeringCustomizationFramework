@@ -8,7 +8,7 @@ Current template folders in this repository:
 
 - DockedFormAddInTemplate
 - AttributeBrowserAddInTemplate
-- ConnectWebEndpointAddInTemplate
+- WebEndpointAddInTemplate
 - WebpageAddInTemplate
 - FlexibleExplorerAddInTemplate
 - NetGridAddInTemplate
@@ -72,20 +72,20 @@ Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
 .\scripts\New-UEAddin.ps1 -AddinName "MyAttributeBrowser" -Template "AttributeBrowserAddInTemplate"
 ```
 
-### ConnectWebEndpointAddInTemplate
+### WebEndpointAddInTemplate
 
 **Purpose:** Template for creating web/API endpoint integration add-ins with JSON data handling and visualization in a docked window.
 
 **Description:**  
-The ConnectWebEndpointAddInTemplate provides a foundation for building add-ins that integrate with web services, REST APIs, or handle JSON data. It includes:
+The WebEndpointAddInTemplate provides a foundation for building add-ins that integrate with web services, REST APIs, or handle JSON data. It includes:
 
-- **ConnectWebEndpointAddInTemplate.cs** - Main add-in class implementing the add-in interface
-- **ShowConnectWebEndpointAddInTemplateCommand.cs** - Command handler for showing/hiding the docked window
-- **ConnectWebEndpointAddInTemplateControl.cs** - Windows Forms UserControl with DataGridView for JSON visualization
-- **ConnectWebEndpointAddInTemplateControl.resx** - UI resource file for the control
-- **ConnectWebEndpointAddInTemplate.uic** - User Interface Customization file defining the ribbon tab and button
-- **ConnectWebEndpointAddInTemplate.csproj** - C# project file configured with Newtonsoft.Json reference
-- **ConnectWebEndpointAddInTemplate.sln** - Visual Studio solution file
+- **WebEndpointAddInTemplate.cs** - Main add-in class implementing the add-in interface
+- **ShowWebEndpointAddInTemplateCommand.cs** - Command handler for showing/hiding the docked window
+- **WebEndpointAddInTemplateControl.cs** - Windows Forms UserControl with DataGridView for JSON visualization
+- **WebEndpointAddInTemplateControl.resx** - UI resource file for the control
+- **WebEndpointAddInTemplate.uic** - User Interface Customization file defining the ribbon tab and button
+- **WebEndpointAddInTemplate.csproj** - C# project file configured with Newtonsoft.Json reference
+- **WebEndpointAddInTemplate.sln** - Visual Studio solution file
 
 **Features:**
 - Pre-configured JSON parsing and handling using Newtonsoft.Json
@@ -103,11 +103,11 @@ You need to create an add-in that:
 **How to Use:**  
 Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
 1. Copy this entire template folder to `source/[YourAddinName]/`
-2. Rename all files and folders containing "ConnectWebEndpointAddInTemplate" to your add-in name
-3. Replace all text occurrences of "ConnectWebEndpointAddInTemplate" with your add-in name throughout the project
+2. Rename all files and folders containing "WebEndpointAddInTemplate" to your add-in name
+3. Replace all text occurrences of "WebEndpointAddInTemplate" with your add-in name throughout the project
 
 ```powershell
-.\scripts\New-UEAddin.ps1 -AddinName "MyApiConnector" -Template "ConnectWebEndpointAddInTemplate"
+.\scripts\New-UEAddin.ps1 -AddinName "MyApiConnector" -Template "WebEndpointAddInTemplate"
 ```
 
 ### WebpageAddInTemplate

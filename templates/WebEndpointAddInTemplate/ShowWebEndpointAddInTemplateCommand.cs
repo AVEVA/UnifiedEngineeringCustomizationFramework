@@ -2,18 +2,18 @@ using System;
 using Aveva.ApplicationFramework;
 using Aveva.ApplicationFramework.Presentation;
 
-namespace ConnectWebEndpointAddInTemplate
+namespace WebEndpointAddInTemplate
 {
     /// <summary>
-    /// Manages visibility of the ConnectWebEndpointAddInTemplate docked window. Designed for a StateButtonTool binding.
+    /// Manages visibility of the WebEndpointAddInTemplate docked window. Designed for a StateButtonTool binding.
     /// </summary>
-    public class ShowConnectWebEndpointAddInTemplateCommand : Command
+    public class ShowWebEndpointAddInTemplateCommand : Command
     {
         private readonly DockedWindow _window;
 
-        public ShowConnectWebEndpointAddInTemplateCommand(DockedWindow window)
+        public ShowWebEndpointAddInTemplateCommand(DockedWindow window)
         {
-            Key = "ConnectWebEndpointAddInTemplate.ShowWindow";
+            Key = "WebEndpointAddInTemplate.ShowWindow";
             _window = window;
             _window.Closed += OnWindowClosed;
             DependencyResolver.GetImplementationOf<IWindowManager>().WindowLayoutLoaded += OnWindowLayoutLoaded;

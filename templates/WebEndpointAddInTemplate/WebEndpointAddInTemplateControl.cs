@@ -15,9 +15,9 @@ using Aveva.ApplicationFramework;
 using Aveva.Core.Utilities.AvevaConnect;
 using Newtonsoft.Json.Linq;
 
-namespace ConnectWebEndpointAddInTemplate
+namespace WebEndpointAddInTemplate
 {
-    public class ConnectWebEndpointAddInTemplateControl : UserControl
+    public class WebEndpointAddInTemplateControl : UserControl
     {
         private Button btnConnect;
         private TextBox txtUrl;
@@ -44,7 +44,7 @@ namespace ConnectWebEndpointAddInTemplate
         /// Constructor.
         /// </summary>
         /// <param name="dependencyResolver">The dependency resolver.</param>
-        public ConnectWebEndpointAddInTemplateControl(IDependencyResolver dependencyResolver)
+        public WebEndpointAddInTemplateControl(IDependencyResolver dependencyResolver)
         {
             _dependencyResolver = dependencyResolver;
 
@@ -103,13 +103,13 @@ namespace ConnectWebEndpointAddInTemplate
             this.btnUpdate.UseVisualStyleBackColor = true;
             this.btnUpdate.Click += new System.EventHandler(this.btnUpdate_Click);
             // 
-            // ConnectWebEndpointAddInTemplateControl
+            // WebEndpointAddInTemplateControl
             // 
             this.Controls.Add(this.btnUpdate);
             this.Controls.Add(this.gridOutput);
             this.Controls.Add(this.txtUrl);
             this.Controls.Add(this.btnConnect);
-            this.Name = "ConnectWebEndpointAddInTemplateControl";
+            this.Name = "WebEndpointAddInTemplateControl";
             this.Size = new System.Drawing.Size(350, 652);
             ((System.ComponentModel.ISupportInitialize)(this.gridOutput)).EndInit();
             this.ResumeLayout(false);
