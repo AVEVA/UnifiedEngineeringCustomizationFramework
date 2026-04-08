@@ -33,9 +33,20 @@ namespace Aveva.Core.Samples
             {
                 SpatialMap.Instance.BuildSpatialMap();
             }
+            catch (InvalidOperationException ex)
+            {
+                // Spatial map building failed due to invalid state
+                Console.WriteLine("Spatial map build failed: Invalid operation - " + ex.Message);
+            }
+            catch (OutOfMemoryException ex)
+            {
+                // Insufficient memory for spatial map
+                Console.WriteLine("Spatial map build failed: Insufficient memory - " + ex.Message);
+            }
             catch (Exception ex)
             {
-
+                // Last resort - log unexpected errors
+                Console.WriteLine("Unexpected error building spatial map: " + ex.GetType().Name);
             }
 
             //

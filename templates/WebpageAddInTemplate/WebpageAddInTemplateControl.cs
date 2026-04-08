@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -72,9 +73,37 @@ namespace WebpageAddInTemplate
                 // Load the default URL after initialization
                 LoadUrl(txtUrl.Text);
             }
+            catch (System.IO.FileNotFoundException ex)
+            {
+                // WebView2 Runtime not found
+                Trace.TraceError("WebView2 Runtime not found: {0}", ex.Message);
+                
+                MessageBox.Show("Microsoft Edge WebView2 Runtime is not installed. Please install it from:\nhttps://developer.microsoft.com/microsoft-edge/webview2/", 
+                    "WebView2 Runtime Missing", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (System.Runtime.InteropServices.COMException ex)
+            {
+                // COM initialization failure
+                Trace.TraceError("WebView2 COM initialization failed: {0}", ex.Message);
+                
+                MessageBox.Show("WebView2 component initialization failed. Please restart the application.", 
+                    "Initialization Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                // Permission denied for WebView2 data folder
+                Trace.TraceError("WebView2 access denied: {0}", ex.Message);
+                
+                MessageBox.Show("Access denied initializing WebView2. Please check your permissions.", 
+                    "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error initializing WebView2: {ex.Message}\n\nPlease ensure Microsoft Edge WebView2 Runtime is installed.", 
+                // Last resort - log full exception details for troubleshooting (secured)
+                Trace.TraceError("Unexpected error initializing WebView2: {0}", ex);
+                
+                // Show generic message to user (no sensitive details)
+                MessageBox.Show("Error initializing WebView2. Please ensure Microsoft Edge WebView2 Runtime is installed.\n\nIf the problem persists, contact support.", 
                     "Initialization Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -193,6 +222,7 @@ namespace WebpageAddInTemplate
                 // Enforce HTTPS only (SSRF Protection)
                 if (uri.Scheme != Uri.UriSchemeHttps)
                 {
+                    Trace.TraceWarning("[SECURITY] Non-HTTPS URL blocked: {0}", url);
                     MessageBox.Show("Only HTTPS URLs are allowed for security reasons.", "Security Policy", 
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
@@ -201,6 +231,10 @@ namespace WebpageAddInTemplate
                 // Check against allowlist
                 if (!AllowedDomains.Contains(uri.Host))
                 {
+                    Trace.TraceWarning(
+                        "[SECURITY] Navigation to untrusted domain '{0}' requested. Awaiting user confirmation.",
+                        uri.Host);
+                    
                     var result = MessageBox.Show(
                         $"The domain '{uri.Host}' is not in the trusted list.\n\n" +
                         $"Allowed domains:\n{string.Join("\n", AllowedDomains.OrderBy(d => d))}\n\n" +
@@ -211,7 +245,16 @@ namespace WebpageAddInTemplate
 
                     if (result != DialogResult.Yes)
                     {
+                        Trace.TraceWarning(
+                            "[SECURITY] User declined navigation to untrusted domain '{0}'",
+                            uri.Host);
                         return;
+                    }
+                    else
+                    {
+                        Trace.TraceWarning(
+                            "[SECURITY] User approved navigation to untrusted domain '{0}'",
+                            uri.Host);
                     }
                 }
 
@@ -223,6 +266,10 @@ namespace WebpageAddInTemplate
                     {
                         if (IsPrivateIP(ip))
                         {
+                            Trace.TraceWarning(
+                                "[SECURITY] SSRF attempt blocked - Private IP detected for host '{0}': {1}",
+                                uri.Host, ip);
+                            
                             MessageBox.Show(
                                 "Access to private IP ranges is forbidden for security reasons.",
                                 "Security Policy",
@@ -253,14 +300,49 @@ namespace WebpageAddInTemplate
             }
             catch (SecurityException ex)
             {
+                // SecurityException messages are controlled by our validation code - safe to show
                 MessageBox.Show($"Security Error: {ex.Message}", "Access Denied", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnLoad.Text = "Load";
+                btnLoad.Enabled = true;
+            }
+            catch (UriFormatException ex)
+            {
+                // Invalid URL format
+                Trace.TraceWarning("Invalid URL format: {0}", ex.Message);
+                
+                MessageBox.Show("Invalid URL format. Please enter a valid HTTPS URL.", "Invalid URL", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnLoad.Text = "Load";
+                btnLoad.Enabled = true;
+            }
+            catch (System.Net.Http.HttpRequestException ex)
+            {
+                // Network or HTTP error
+                Trace.TraceWarning("HTTP request failed: {0}", ex.Message);
+                
+                MessageBox.Show("Unable to load the page. Please check your network connection and try again.", "Connection Error", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                btnLoad.Text = "Load";
+                btnLoad.Enabled = true;
+            }
+            catch (TaskCanceledException)
+            {
+                // Navigation timeout
+                Trace.TraceWarning("Page load timed out");
+                
+                MessageBox.Show("Page load timed out. Please try again.", "Timeout", 
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 btnLoad.Text = "Load";
                 btnLoad.Enabled = true;
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error navigating to URL: {ex.Message}", "Error", 
+                // Last resort - log full exception details for troubleshooting (secured)
+                Trace.TraceError("Unexpected error navigating to URL: {0}", ex);
+                
+                // Show generic message to user (no sensitive details)
+                MessageBox.Show("An unexpected error occurred while loading the page. Please try again or contact support if the problem persists.", "Error", 
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 btnLoad.Text = "Load";
                 btnLoad.Enabled = true;

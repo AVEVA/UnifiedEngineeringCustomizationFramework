@@ -58,14 +58,36 @@ namespace PMLExtensionTemplate
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
             }
+            catch (ArgumentException ex)
+            {
+                // Invalid message or MessageBox parameters
+                System.Diagnostics.Trace.WriteLine($"[PMLExtensionTemplate] Invalid MessageBox parameters: {ex.Message}");
+                
+                MessageBox.Show(
+                    "Invalid message format.",
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Warning);
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                // System error displaying MessageBox
+                System.Diagnostics.Trace.WriteLine($"[PMLExtensionTemplate] System error displaying MessageBox: {ex.Message}");
+                
+                MessageBox.Show(
+                    "System error displaying message.",
+                    "Error",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
             catch (Exception ex)
             {
-                // Log error without exposing details to user
-                System.Diagnostics.Trace.WriteLine($"[PMLExtensionTemplate] MessageBox error: {ex.Message}");
+                // Last resort - log error without exposing details to user
+                System.Diagnostics.Trace.WriteLine($"[PMLExtensionTemplate] Unexpected MessageBox error: {ex.GetType().Name}");
                 
                 // Show generic error message
                 MessageBox.Show(
-                    "An error occurred while displaying the message.",
+                    "An unexpected error occurred while displaying the message.",
                     "Error",
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Error);

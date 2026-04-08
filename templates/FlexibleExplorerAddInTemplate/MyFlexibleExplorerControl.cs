@@ -1,7 +1,9 @@
 //Copyright 1974 to current year. AVEVA Solutions Limited and its subsidiaries. All rights reserved in original code only.
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
+using System.Security;
 using System.Text;
 using System.Windows.Forms;
 using System.Xml;
@@ -81,6 +83,51 @@ namespace Aveva.Core.Samples
         }
 
         /// <summary>
+        /// Validates a file path to prevent directory traversal attacks.
+        /// </summary>
+        /// <param name="filePath">The file path to validate.</param>
+        /// <param name="baseDirectory">The base directory that the file must reside within.</param>
+        /// <returns>The validated full path.</returns>
+        /// <exception cref="SecurityException">Thrown if path traversal is detected.</exception>
+        private string ValidatePath(string filePath, string baseDirectory)
+        {
+            if (string.IsNullOrWhiteSpace(filePath))
+            {
+                throw new ArgumentException("File path cannot be null or empty.", nameof(filePath));
+            }
+
+            if (string.IsNullOrWhiteSpace(baseDirectory))
+            {
+                throw new ArgumentException("Base directory cannot be null or empty.", nameof(baseDirectory));
+            }
+
+            // Get the full canonical paths
+            string fullPath = Path.GetFullPath(filePath);
+            string fullBaseDirectory = Path.GetFullPath(baseDirectory);
+
+            // Ensure the resolved path is within the base directory (prevent traversal)
+            if (!fullPath.StartsWith(fullBaseDirectory, StringComparison.OrdinalIgnoreCase))
+            {
+                // Security logging: Path traversal attempt
+                Trace.TraceWarning(
+                    "[SECURITY] Path traversal attempt detected. File: '{0}', Base: '{1}', Resolved: '{2}'",
+                    filePath, baseDirectory, fullPath);
+                
+                throw new SecurityException(
+                    $"Path traversal attempt detected. File path '{filePath}' " +
+                    $"resolves outside the allowed directory '{baseDirectory}'.");
+            }
+
+            // Additional check: ensure the file exists and is a file (not a directory or symlink)
+            if (!File.Exists(fullPath))
+            {
+                throw new FileNotFoundException($"File not found: {fullPath}", fullPath);
+            }
+
+            return fullPath;
+        }
+
+        /// <summary>
         /// Initialises the Flexible Explorer.
         /// </summary>
         /// <param name="rootNode">The root node.</param>
@@ -112,10 +159,14 @@ namespace Aveva.Core.Samples
 
                 try
                 {
+                    // Get the base directory (add-in assembly location)
+                    string baseDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+                    
+                    // Construct the expected XML file path
+                    string expectedXmlPath = Path.Combine(baseDirectory, xmlFileName);
+                    
                     // locate the config file alongside to this assembly
-                    var xmlFile = XmlDefinitionProvider.GetLocalFile(Path.Combine(
-                        Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location),
-                        xmlFileName));
+                    var xmlFile = XmlDefinitionProvider.GetLocalFile(expectedXmlPath);
 
                     if (xmlFile == null)
                     {
@@ -123,12 +174,26 @@ namespace Aveva.Core.Samples
                         return null;
                     }
 
+                    // Validate the path to prevent directory traversal attacks
+                    string validatedPath = ValidatePath(xmlFile, baseDirectory);
+
                     // Load XML securely with XXE protection
-                    string xmlContent = LoadXmlSecurely(xmlFile);
+                    string xmlContent = LoadXmlSecurely(validatedPath);
                     
                     var definitionProvider = new XmlDefinitionProvider(xmlContent, xmlFileName);
 
                     _flexibleExplorer.CreateRoots(definitionProvider.RootDefinitions, false);
+                }
+                catch (SecurityException ex)
+                {
+                    // Handle path traversal attempts
+                    Trace.TraceWarning("[SECURITY] Security exception loading XML '{0}': {1}", xmlFileName, ex.Message);
+                    Log.Logger().MessageFormat("Security error loading {0}: {1}", xmlFileName, ex.Message);
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        $"Security policy violation: {ex.Message}",
+                        "Security Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
                 }
                 catch (XmlException ex)
                 {
@@ -140,14 +205,68 @@ namespace Aveva.Core.Samples
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
                 }
+                catch (FileNotFoundException ex)
+                {
+                    // Handle missing file errors
+                    Log.Logger().MessageFormat("File not found: {0}", ex.Message);
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        $"Configuration file not found: {ex.Message}",
+                        "File Not Found",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                }
+                catch (SecurityException ex)
+                {
+                    // Security-related initialization failure
+                    Trace.TraceWarning("[SECURITY] Security exception during Flexible Explorer initialization: {0}", ex.GetType().Name);
+                    Log.Logger().MessageFormat("Security error initializing explorer: Access denied");
+                    
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        "Access denied while initializing the explorer. Please check your permissions.",
+                        "Security Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
+                catch (FileNotFoundException ex)
+                {
+                    // Configuration file not found
+                    Trace.TraceError("Configuration file not found during initialization: {0}", ex.Message);
+                    Log.Logger().MessageFormat("Configuration file not found: {0}", ex.FileName ?? "unknown");
+                    
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        "Configuration file not found. Please verify the installation.",
+                        "Configuration Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                }
+                catch (XmlException ex)
+                {
+                    // Invalid XML configuration
+                    Trace.TraceError("XML configuration error: {0}", ex.Message);
+                    Log.Logger().MessageFormat("Invalid XML configuration");
+                    
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        "Configuration file format is invalid. Please contact support.",
+                        "Configuration Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                }
                 catch (Utilities.Messaging.PdmsException ex)
                 {
                     ApplicationFramework.Presentation.MessageBoxEx.Show(ex.Error.MessageText());
                 }
                 catch (Exception ex)
                 {
-                    Log.Logger().MessageFormat("Error initializing Flexible Explorer: {0}", ex.Message);
-                    ApplicationFramework.Presentation.MessageBoxEx.Show(ex.Message);
+                    // Last resort - log full exception details for troubleshooting (secured)
+                    Trace.TraceError("Unexpected error initializing Flexible Explorer: {0}", ex);
+                    Log.Logger().MessageFormat("Unexpected error initializing Flexible Explorer: {0}", ex.GetType().Name);
+                    
+                    // Show generic message to user (no sensitive details)
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        "An unexpected error occurred while initializing the explorer. Please contact support if the problem persists.",
+                        "Initialization Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
                 }
             }
             
