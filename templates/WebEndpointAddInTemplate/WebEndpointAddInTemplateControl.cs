@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Net;
@@ -178,12 +179,17 @@ namespace WebEndpointAddInTemplate
             // Enforce HTTPS only (SSRF Protection)
             if (uri.Scheme != Uri.UriSchemeHttps)
             {
+                Trace.TraceWarning("[SECURITY] Non-HTTPS URL blocked: {0}", url);
                 throw new ArgumentException("Only HTTPS URLs are allowed for security reasons.");
             }
 
             // Whitelist allowed hosts (SSRF Protection)
             if (!AllowedHosts.Contains(uri.Host))
             {
+                Trace.TraceWarning(
+                    "[SECURITY] SSRF attempt blocked - Host '{0}' not in allowlist. Allowed hosts: {1}",
+                    uri.Host, string.Join(", ", AllowedHosts));
+                
                 throw new ArgumentException($"Host '{uri.Host}' is not in the allowlist. Allowed hosts: {string.Join(", ", AllowedHosts)}");
             }
 
@@ -195,6 +201,10 @@ namespace WebEndpointAddInTemplate
                 {
                     if (IsPrivateIP(ip))
                     {
+                        Trace.TraceWarning(
+                            "[SECURITY] SSRF attempt blocked - Private IP detected for host '{0}': {1}",
+                            uri.Host, ip);
+                        
                         throw new SecurityException("Access to private IP ranges is forbidden for security reasons.");
                     }
                 }
@@ -212,6 +222,11 @@ namespace WebEndpointAddInTemplate
                     // Enforce strict certificate validation
                     if (errors != System.Net.Security.SslPolicyErrors.None)
                     {
+                        // Security logging: Certificate validation failure
+                        Trace.TraceWarning(
+                            "[SECURITY] Certificate validation failed for '{0}': {1}",
+                            message?.RequestUri?.Host ?? "unknown", errors);
+                        
                         // In production, log this for security monitoring
                         return false;
                     }
@@ -231,6 +246,10 @@ namespace WebEndpointAddInTemplate
                 const long maxResponseSize = 10 * 1024 * 1024;
                 if (response.Content.Headers.ContentLength > maxResponseSize)
                 {
+                    Trace.TraceWarning(
+                        "[SECURITY] Response size exceeds limit for '{0}': {1} bytes (max: {2})",
+                        uri, response.Content.Headers.ContentLength, maxResponseSize);
+                    
                     throw new InvalidOperationException("Response size exceeds maximum allowed limit.");
                 }
 

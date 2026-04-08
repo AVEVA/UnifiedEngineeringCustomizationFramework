@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -193,6 +194,7 @@ namespace WebpageAddInTemplate
                 // Enforce HTTPS only (SSRF Protection)
                 if (uri.Scheme != Uri.UriSchemeHttps)
                 {
+                    Trace.TraceWarning("[SECURITY] Non-HTTPS URL blocked: {0}", url);
                     MessageBox.Show("Only HTTPS URLs are allowed for security reasons.", "Security Policy", 
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
@@ -201,6 +203,10 @@ namespace WebpageAddInTemplate
                 // Check against allowlist
                 if (!AllowedDomains.Contains(uri.Host))
                 {
+                    Trace.TraceWarning(
+                        "[SECURITY] Navigation to untrusted domain '{0}' requested. Awaiting user confirmation.",
+                        uri.Host);
+                    
                     var result = MessageBox.Show(
                         $"The domain '{uri.Host}' is not in the trusted list.\n\n" +
                         $"Allowed domains:\n{string.Join("\n", AllowedDomains.OrderBy(d => d))}\n\n" +
@@ -211,7 +217,16 @@ namespace WebpageAddInTemplate
 
                     if (result != DialogResult.Yes)
                     {
+                        Trace.TraceWarning(
+                            "[SECURITY] User declined navigation to untrusted domain '{0}'",
+                            uri.Host);
                         return;
+                    }
+                    else
+                    {
+                        Trace.TraceWarning(
+                            "[SECURITY] User approved navigation to untrusted domain '{0}'",
+                            uri.Host);
                     }
                 }
 
@@ -223,6 +238,10 @@ namespace WebpageAddInTemplate
                     {
                         if (IsPrivateIP(ip))
                         {
+                            Trace.TraceWarning(
+                                "[SECURITY] SSRF attempt blocked - Private IP detected for host '{0}': {1}",
+                                uri.Host, ip);
+                            
                             MessageBox.Show(
                                 "Access to private IP ranges is forbidden for security reasons.",
                                 "Security Policy",
