@@ -49,9 +49,15 @@ namespace Aveva.Core.Samples
                 DbElement[] memberChanges = e.ChangeList.GetMemberChanges();
                 DbElement[] modifications = e.ChangeList.GetModified();
             }
+            catch (InvalidOperationException ex)
+            {
+                // Change list access failed due to invalid state
+                Console.WriteLine("Error accessing change list: Invalid operation - " + ex.Message);
+            }
             catch (Exception ex)
             {
-               
+                // Last resort - log unexpected errors
+                Console.WriteLine("Unexpected error processing user changes: " + ex.GetType().Name);
             }
         }
     }

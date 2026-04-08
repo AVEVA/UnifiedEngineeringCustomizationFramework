@@ -215,19 +215,55 @@ namespace Aveva.Core.Samples
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);
                 }
+                catch (SecurityException ex)
+                {
+                    // Security-related initialization failure
+                    Trace.TraceWarning("[SECURITY] Security exception during Flexible Explorer initialization: {0}", ex.GetType().Name);
+                    Log.Logger().MessageFormat("Security error initializing explorer: Access denied");
+                    
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        "Access denied while initializing the explorer. Please check your permissions.",
+                        "Security Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
+                }
+                catch (FileNotFoundException ex)
+                {
+                    // Configuration file not found
+                    Trace.TraceError("Configuration file not found during initialization: {0}", ex.Message);
+                    Log.Logger().MessageFormat("Configuration file not found: {0}", ex.FileName ?? "unknown");
+                    
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        "Configuration file not found. Please verify the installation.",
+                        "Configuration Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                }
+                catch (XmlException ex)
+                {
+                    // Invalid XML configuration
+                    Trace.TraceError("XML configuration error: {0}", ex.Message);
+                    Log.Logger().MessageFormat("Invalid XML configuration");
+                    
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        "Configuration file format is invalid. Please contact support.",
+                        "Configuration Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
+                }
                 catch (Utilities.Messaging.PdmsException ex)
                 {
                     ApplicationFramework.Presentation.MessageBoxEx.Show(ex.Error.MessageText());
                 }
                 catch (Exception ex)
                 {
-                    // Log full exception details for troubleshooting (secured)
-                    Trace.TraceError("Error initializing Flexible Explorer: {0}", ex);
-                    Log.Logger().MessageFormat("Error initializing Flexible Explorer: {0}", ex.GetType().Name);
+                    // Last resort - log full exception details for troubleshooting (secured)
+                    Trace.TraceError("Unexpected error initializing Flexible Explorer: {0}", ex);
+                    Log.Logger().MessageFormat("Unexpected error initializing Flexible Explorer: {0}", ex.GetType().Name);
                     
                     // Show generic message to user (no sensitive details)
                     ApplicationFramework.Presentation.MessageBoxEx.Show(
-                        "An error occurred while initializing the explorer. Please contact support if the problem persists.",
+                        "An unexpected error occurred while initializing the explorer. Please contact support if the problem persists.",
                         "Initialization Error",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Error);

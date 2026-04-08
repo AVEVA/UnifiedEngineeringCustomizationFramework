@@ -73,10 +73,34 @@ namespace WebpageAddInTemplate
                 // Load the default URL after initialization
                 LoadUrl(txtUrl.Text);
             }
+            catch (System.IO.FileNotFoundException ex)
+            {
+                // WebView2 Runtime not found
+                Trace.TraceError("WebView2 Runtime not found: {0}", ex.Message);
+                
+                MessageBox.Show("Microsoft Edge WebView2 Runtime is not installed. Please install it from:\nhttps://developer.microsoft.com/microsoft-edge/webview2/", 
+                    "WebView2 Runtime Missing", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (System.Runtime.InteropServices.COMException ex)
+            {
+                // COM initialization failure
+                Trace.TraceError("WebView2 COM initialization failed: {0}", ex.Message);
+                
+                MessageBox.Show("WebView2 component initialization failed. Please restart the application.", 
+                    "Initialization Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                // Permission denied for WebView2 data folder
+                Trace.TraceError("WebView2 access denied: {0}", ex.Message);
+                
+                MessageBox.Show("Access denied initializing WebView2. Please check your permissions.", 
+                    "Access Denied", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
             catch (Exception ex)
             {
-                // Log full exception details for troubleshooting (secured)
-                Trace.TraceError("Error initializing WebView2: {0}", ex);
+                // Last resort - log full exception details for troubleshooting (secured)
+                Trace.TraceError("Unexpected error initializing WebView2: {0}", ex);
                 
                 // Show generic message to user (no sensitive details)
                 MessageBox.Show("Error initializing WebView2. Please ensure Microsoft Edge WebView2 Runtime is installed.\n\nIf the problem persists, contact support.", 
@@ -282,13 +306,43 @@ namespace WebpageAddInTemplate
                 btnLoad.Text = "Load";
                 btnLoad.Enabled = true;
             }
+            catch (UriFormatException ex)
+            {
+                // Invalid URL format
+                Trace.TraceWarning("Invalid URL format: {0}", ex.Message);
+                
+                MessageBox.Show("Invalid URL format. Please enter a valid HTTPS URL.", "Invalid URL", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnLoad.Text = "Load";
+                btnLoad.Enabled = true;
+            }
+            catch (System.Net.Http.HttpRequestException ex)
+            {
+                // Network or HTTP error
+                Trace.TraceWarning("HTTP request failed: {0}", ex.Message);
+                
+                MessageBox.Show("Unable to load the page. Please check your network connection and try again.", "Connection Error", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Error);
+                btnLoad.Text = "Load";
+                btnLoad.Enabled = true;
+            }
+            catch (TaskCanceledException)
+            {
+                // Navigation timeout
+                Trace.TraceWarning("Page load timed out");
+                
+                MessageBox.Show("Page load timed out. Please try again.", "Timeout", 
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                btnLoad.Text = "Load";
+                btnLoad.Enabled = true;
+            }
             catch (Exception ex)
             {
-                // Log full exception details for troubleshooting (secured)
-                Trace.TraceError("Error navigating to URL: {0}", ex);
+                // Last resort - log full exception details for troubleshooting (secured)
+                Trace.TraceError("Unexpected error navigating to URL: {0}", ex);
                 
                 // Show generic message to user (no sensitive details)
-                MessageBox.Show("An error occurred while loading the page. Please try again or contact support if the problem persists.", "Error", 
+                MessageBox.Show("An unexpected error occurred while loading the page. Please try again or contact support if the problem persists.", "Error", 
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 btnLoad.Text = "Load";
                 btnLoad.Enabled = true;

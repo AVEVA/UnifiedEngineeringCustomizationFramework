@@ -78,8 +78,20 @@ namespace Aveva.Core.Samples
                     string elAsString = CurrentElement.Element.GetAsString(attribute);
                     attributeListControl.AddAttribute(attribute.Name, elAsString); 
                 }
-                catch (Exception exception)
+                catch (InvalidOperationException)
                 {
+                    // Attribute cannot be read in current state
+                    attributeListControl.AddAttribute(attribute.Name, "<Unavailable>");
+                }
+                catch (NotSupportedException)
+                {
+                    // Attribute type not supported for string conversion
+                    attributeListControl.AddAttribute(attribute.Name, "<Not supported>");
+                }
+                catch (Exception ex)
+                {
+                    // Last resort - log and show error
+                    System.Diagnostics.Trace.WriteLine($"Error reading attribute {attribute.Name}: {ex.GetType().Name}");
                     attributeListControl.AddAttribute(attribute.Name, "<Error reading attribute>");
                 }
             }

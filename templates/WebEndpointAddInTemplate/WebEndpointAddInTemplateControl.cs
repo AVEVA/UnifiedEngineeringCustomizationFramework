@@ -156,8 +156,11 @@ namespace WebEndpointAddInTemplate
                     "Timeout", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 btnConnect.Text = "Connect";
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                // Last resort - log full details for diagnostics
+                Trace.TraceError("Unexpected error in btnConnect_Click: {0}", ex);
+                
                 MessageBox.Show("An unexpected error occurred. Please contact support if the problem persists.", 
                     "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 btnConnect.Text = "Connect";
