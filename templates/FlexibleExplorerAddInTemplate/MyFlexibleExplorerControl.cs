@@ -221,8 +221,16 @@ namespace Aveva.Core.Samples
                 }
                 catch (Exception ex)
                 {
-                    Log.Logger().MessageFormat("Error initializing Flexible Explorer: {0}", ex.Message);
-                    ApplicationFramework.Presentation.MessageBoxEx.Show(ex.Message);
+                    // Log full exception details for troubleshooting (secured)
+                    Trace.TraceError("Error initializing Flexible Explorer: {0}", ex);
+                    Log.Logger().MessageFormat("Error initializing Flexible Explorer: {0}", ex.GetType().Name);
+                    
+                    // Show generic message to user (no sensitive details)
+                    ApplicationFramework.Presentation.MessageBoxEx.Show(
+                        "An error occurred while initializing the explorer. Please contact support if the problem persists.",
+                        "Initialization Error",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Error);
                 }
             }
             

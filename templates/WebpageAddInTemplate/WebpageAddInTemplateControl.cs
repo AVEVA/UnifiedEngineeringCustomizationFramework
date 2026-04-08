@@ -75,7 +75,11 @@ namespace WebpageAddInTemplate
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error initializing WebView2: {ex.Message}\n\nPlease ensure Microsoft Edge WebView2 Runtime is installed.", 
+                // Log full exception details for troubleshooting (secured)
+                Trace.TraceError("Error initializing WebView2: {0}", ex);
+                
+                // Show generic message to user (no sensitive details)
+                MessageBox.Show("Error initializing WebView2. Please ensure Microsoft Edge WebView2 Runtime is installed.\n\nIf the problem persists, contact support.", 
                     "Initialization Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
         }
@@ -272,6 +276,7 @@ namespace WebpageAddInTemplate
             }
             catch (SecurityException ex)
             {
+                // SecurityException messages are controlled by our validation code - safe to show
                 MessageBox.Show($"Security Error: {ex.Message}", "Access Denied", 
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 btnLoad.Text = "Load";
@@ -279,7 +284,11 @@ namespace WebpageAddInTemplate
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error navigating to URL: {ex.Message}", "Error", 
+                // Log full exception details for troubleshooting (secured)
+                Trace.TraceError("Error navigating to URL: {0}", ex);
+                
+                // Show generic message to user (no sensitive details)
+                MessageBox.Show("An error occurred while loading the page. Please try again or contact support if the problem persists.", "Error", 
                     MessageBoxButtons.OK, MessageBoxIcon.Error);
                 btnLoad.Text = "Load";
                 btnLoad.Enabled = true;
