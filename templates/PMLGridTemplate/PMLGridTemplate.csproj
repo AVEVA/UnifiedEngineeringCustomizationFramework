@@ -19,7 +19,8 @@
     <CopyBuildOutputToOutputDirectory>false</CopyBuildOutputToOutputDirectory>
     <CopyOutputSymbolsToOutputDirectory>false</CopyOutputSymbolsToOutputDirectory>
     <!-- Suppress warning CS2008: No source files specified (expected for PML-only projects) -->
-    <NoWarn>CS2008</NoWarn>
+    <!-- Suppress warning CA1016: No binaries are generated as part of building this project -->
+    <NoWarn>CS2008;CA1016</NoWarn>
   </PropertyGroup>
 
   <PropertyGroup>
