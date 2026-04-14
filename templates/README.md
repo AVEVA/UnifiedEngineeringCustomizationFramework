@@ -77,7 +77,7 @@ Use the `New-UEAddin.ps1` script with your desired add-in name. The script will:
 **Purpose:** Template for creating web/API endpoint integration add-ins with JSON data handling and visualization in a docked window.
 
 **Description:**  
-The WebEndpointAddInTemplate provides a foundation for building add-ins that integrate with web services, REST APIs, or handle JSON data. It includes:
+The WebEndpointAddInTemplate provides a foundation for building add-ins that integrate with web services, REST APIs, or handle JSON data. It uses AVEVA Connect as the default authentication mechanism for endpoint communication. It includes:
 
 - **WebEndpointAddInTemplate.cs** - Main add-in class implementing the add-in interface
 - **ShowWebEndpointAddInTemplateCommand.cs** - Command handler for showing/hiding the docked window

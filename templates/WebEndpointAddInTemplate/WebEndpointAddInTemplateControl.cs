@@ -6,12 +6,14 @@ using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Security;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using Aveva.ApplicationFramework;
+using Aveva.Core.Utilities.AvevaConnect;
 using Newtonsoft.Json.Linq;
 
 namespace WebEndpointAddInTemplate
@@ -237,12 +239,22 @@ namespace WebEndpointAddInTemplate
                 }
             };
 
+            var accessToken = CoreConnectManager.GetAccessToken();
+            if (string.IsNullOrWhiteSpace(accessToken))
+            {
+                throw new SecurityException("Unable to obtain valid access token. Please ensure you are authenticated with AVEVA Connect.");
+            }
+
             using (HttpClient client = new HttpClient(handler, disposeHandler: true))
             {
                 client.Timeout = TimeSpan.FromSeconds(30);
                 client.DefaultRequestHeaders.Add("User-Agent", "AVEVA-UE-Customization/1.0");
-
+                client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
                 HttpResponseMessage response = await client.GetAsync(uri);
+                if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                {
+                    throw new SecurityException("Authentication failed. The access token may be invalid or expired.");
+                }
                 response.EnsureSuccessStatusCode();
 
                 // Limit response size to prevent DoS (10MB limit)
