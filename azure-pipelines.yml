@@ -1116,20 +1116,20 @@ stages:
             condition: and(always(), eq(variables.HasBlackDuckNetworkDiagnosticsUbuntu, 'true'))
 
   - ${{ if eq(parameters.EnableSecurityValidation, 'true') }}:
-    - stage: ComponentTemplateBlackDuckComparison
-      displayName: Component Template Black Duck Comparison
-      dependsOn: BuildWithShims
-      condition: succeeded()
-      jobs:
-        - template: component-blackduck.yml@Templates
-          parameters:
-            BuildArtifact: Build.Release
-            BlackDuckGroup: DabaconGroup
-            UbuntuPoolName: Technology-Microsoft-Hosted-Ubuntu
-            UbuntuPoolDemands:
-              - ImageOverride -equals ubuntu-latest
-              - WorkFolder -equals /mnt/storage/sdc/storage
-            WindowsPoolName: Technology-Microsoft-Hosted-Windows
+      - stage: ComponentTemplateBlackDuckComparison
+        displayName: Component Template Black Duck Comparison
+        dependsOn: BuildWithShims
+        condition: succeeded()
+        jobs:
+          - template: component-blackduck.yml@Templates
+            parameters:
+              BuildArtifact: Build.Release
+              BlackDuckGroup: DabaconGroup
+              UbuntuPoolName: Technology-Microsoft-Hosted-Ubuntu
+              UbuntuPoolDemands:
+                - ImageOverride -equals ubuntu-latest
+                - WorkFolder -equals /mnt/storage/sdc/storage
+              WindowsPoolName: Technology-Microsoft-Hosted-Windows
             WindowsPoolDemands:
               - ImageOverride -equals windows-latest
             IsIPR: false
