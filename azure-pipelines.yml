@@ -29,9 +29,6 @@ parameters:
   - name: EnableUbuntuBlackDuckComparison
     type: string
     default: "false"
-  - name: EnableComponentTemplateBlackDuckComparison
-    type: string
-    default: "false"
 
 variables:
   - template: variables.yml@Templates
@@ -1115,7 +1112,7 @@ stages:
             displayName: Publish Black Duck network diagnostics (Ubuntu)
             condition: and(always(), eq(variables.HasBlackDuckNetworkDiagnosticsUbuntu, 'true'))
 
-  - ${{ if and(eq(parameters.EnableSecurityValidation, 'true'), eq(parameters.EnableComponentTemplateBlackDuckComparison, 'true')) }}:
+  - ${{ if eq(parameters.EnableSecurityValidation, 'true') }}:
     - stage: ComponentTemplateBlackDuckComparison
       displayName: Component Template Black Duck Comparison
       dependsOn: BuildWithShims
