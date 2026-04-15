@@ -1115,15 +1115,16 @@ stages:
             displayName: Publish Black Duck network diagnostics (Ubuntu)
             condition: and(always(), eq(variables.HasBlackDuckNetworkDiagnosticsUbuntu, 'true'))
 
-  - stage: ComponentTemplateBlackDuckComparison
-    displayName: Component Template Black Duck Comparison
-    dependsOn: BuildWithShims
-    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }}, ${{ eq(parameters.EnableComponentTemplateBlackDuckComparison, 'true') }})
-    jobs:
-      - template: component-blackduck.yml@Templates
-        parameters:
-          BuildArtifact: Build.Release
-          BlackDuckGroup: DabaconGroup
-          IsIPR: false
-          ProjectName: $(BlackDuckProjectName)
-          PackageVersion: $(Build.SourceBranchName)-$(Build.BuildId)-components
+  - ${{ if and(eq(parameters.EnableSecurityValidation, 'true'), eq(parameters.EnableComponentTemplateBlackDuckComparison, 'true')) }}:
+    - stage: ComponentTemplateBlackDuckComparison
+      displayName: Component Template Black Duck Comparison
+      dependsOn: BuildWithShims
+      condition: succeeded()
+      jobs:
+        - template: component-blackduck.yml@Templates
+          parameters:
+            BuildArtifact: Build.Release
+            BlackDuckGroup: DabaconGroup
+            IsIPR: false
+            ProjectName: $(BlackDuckProjectName)
+            PackageVersion: $(Build.SourceBranchName)-$(Build.BuildId)-components
