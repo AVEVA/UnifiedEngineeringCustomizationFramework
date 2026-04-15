@@ -16,7 +16,7 @@ resources:
     - repository: Templates
       type: git
       name: Technology/Templates
-      ref: refs/heads/main
+      ref: refs/heads/feature/uecf-blackduck-pool-overrides
     - repository: antiMalwareTemplate
       type: git
       name: Architecture/Architecture
