@@ -29,6 +29,9 @@ parameters:
   - name: EnableUbuntuBlackDuckComparison
     type: string
     default: "false"
+  - name: EnableComponentTemplateBlackDuckComparison
+    type: string
+    default: "false"
 
 variables:
   - template: variables.yml@Templates
