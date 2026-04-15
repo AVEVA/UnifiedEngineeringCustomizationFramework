@@ -37,6 +37,7 @@ if (-not $ShimOutputPath) {
 $resolvedShimProjectsPath = (Resolve-Path $ShimProjectsPath).Path
 $resolvedShimManifestPath = (Resolve-Path $ShimManifestPath).Path
 $resolvedGeneratedShimProjectsPath = [System.IO.Path]::GetFullPath($GeneratedShimProjectsPath)
+$resolvedShimOutputDirectory = [System.IO.Path]::GetFullPath($ShimOutputPath)
 $shimDirectoryBuildPropsPath = Join-Path $resolvedShimProjectsPath 'Directory.Build.props'
 $buildScriptPath = Join-Path $PSScriptRoot 'Build-AddIns.ps1'
 
@@ -115,14 +116,46 @@ foreach ($projectEntry in $shimProjects.GetEnumerator()) {
     $projectLines.Add("    <RootNamespace>$rootNamespace</RootNamespace>")
     $projectLines.Add('  </PropertyGroup>')
 
-    if ($projectConfig.ContainsKey('CompileInclude')) {
+    $sourcePaths = [System.Collections.Generic.List[string]]::new()
+    if ($projectConfig.ContainsKey('Sources')) {
+        foreach ($sourceEntry in @($projectConfig.Sources)) {
+            if (-not [string]::IsNullOrWhiteSpace([string]$sourceEntry)) {
+                $sourcePath = [string]$sourceEntry
+                if (-not [System.IO.Path]::IsPathRooted($sourcePath)) {
+                    $sourcePath = [System.IO.Path]::GetFullPath((Join-Path $resolvedShimProjectsPath $sourcePath))
+                }
+
+                $null = $sourcePaths.Add($sourcePath)
+            }
+        }
+    }
+    elseif ($projectConfig.ContainsKey('CompileInclude')) {
         $compileIncludePath = [string]$projectConfig.CompileInclude
         if (-not [System.IO.Path]::IsPathRooted($compileIncludePath)) {
             $compileIncludePath = [System.IO.Path]::GetFullPath((Join-Path $resolvedShimProjectsPath $compileIncludePath))
         }
 
+        $null = $sourcePaths.Add($compileIncludePath)
+    }
+
+    if ($sourcePaths.Count -gt 0) {
         $projectLines.Add('  <ItemGroup>')
-        $projectLines.Add(('    <Compile Include="{0}" />' -f $compileIncludePath.Replace('&', '&amp;')))
+        foreach ($sourcePath in $sourcePaths) {
+            $projectLines.Add(('    <Compile Include="{0}" />' -f $sourcePath.Replace('&', '&amp;')))
+        }
+        $projectLines.Add('  </ItemGroup>')
+    }
+
+    if ($projectConfig.ContainsKey('ProjectReferences') -and @($projectConfig.ProjectReferences).Count -gt 0) {
+        $projectLines.Add('  <ItemGroup>')
+        foreach ($projectReference in @($projectConfig.ProjectReferences)) {
+            $projectReferenceName = [string]$projectReference
+            $projectReferenceDllPath = Join-Path $resolvedShimOutputDirectory "$projectReferenceName.dll"
+            $projectLines.Add(('    <Reference Include="{0}">' -f $projectReferenceName.Replace('&', '&amp;')))
+            $projectLines.Add(('      <HintPath>{0}</HintPath>' -f $projectReferenceDllPath.Replace('&', '&amp;')))
+            $projectLines.Add('      <Private>false</Private>')
+            $projectLines.Add('    </Reference>')
+        }
         $projectLines.Add('  </ItemGroup>')
     }
 
@@ -132,7 +165,62 @@ foreach ($projectEntry in $shimProjects.GetEnumerator()) {
     $projectLines -join [Environment]::NewLine | Set-Content -LiteralPath $generatedProjectPath -Encoding utf8
 }
 
-$projects = Get-ChildItem -Path $resolvedGeneratedShimProjectsPath -Filter '*.csproj' -File | Sort-Object Name
+function Add-ShimProjectBuildOrder {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$ProjectName,
+
+        [Parameter(Mandatory = $true)]
+        [hashtable]$ProjectsByName,
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.HashSet[string]]$Visiting,
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.HashSet[string]]$Visited,
+
+        [Parameter(Mandatory = $true)]
+        [AllowEmptyCollection()]
+        [System.Collections.Generic.List[string]]$BuildOrder
+    )
+
+    if ($Visited.Contains($ProjectName)) {
+        return
+    }
+
+    if (-not $Visiting.Add($ProjectName)) {
+        throw "Detected circular shim dependency involving '$ProjectName'"
+    }
+
+    $projectConfig = $ProjectsByName[$ProjectName]
+    if ($projectConfig -and $projectConfig.ContainsKey('ProjectReferences')) {
+        foreach ($projectReference in @($projectConfig.ProjectReferences)) {
+            $projectReferenceName = [string]$projectReference
+            if (-not $ProjectsByName.ContainsKey($projectReferenceName)) {
+                throw "Shim project '$ProjectName' references undefined shim project '$projectReferenceName'"
+            }
+
+            Add-ShimProjectBuildOrder -ProjectName $projectReferenceName -ProjectsByName $ProjectsByName -Visiting $Visiting -Visited $Visited -BuildOrder $BuildOrder
+        }
+    }
+
+    $null = $Visiting.Remove($ProjectName)
+    $null = $Visited.Add($ProjectName)
+    $BuildOrder.Add($ProjectName)
+}
+
+$orderedProjectNames = [System.Collections.Generic.List[string]]::new()
+$visitingProjects = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+$visitedProjects = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($projectName in $shimProjects.Keys) {
+    Add-ShimProjectBuildOrder -ProjectName ([string]$projectName) -ProjectsByName $shimProjects -Visiting $visitingProjects -Visited $visitedProjects -BuildOrder $orderedProjectNames
+}
+
+$projects = foreach ($projectName in $orderedProjectNames) {
+    Get-Item -LiteralPath (Join-Path $resolvedGeneratedShimProjectsPath "$projectName.csproj")
+}
 if (-not $projects) {
     throw "No generated shim projects found under $resolvedGeneratedShimProjectsPath"
 }
