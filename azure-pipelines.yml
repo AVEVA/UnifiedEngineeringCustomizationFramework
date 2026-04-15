@@ -430,6 +430,39 @@ stages:
             displayName: Publish Coverity artifacts
             condition: and(always(), eq(variables.HasCoverityArtifacts, 'true'))
 
+  - stage: AntiMalware
+    displayName: AntiMalware
+    dependsOn: InitialiseSource
+    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
+    jobs:
+      - job: AntiMalwareScan
+        displayName: AntiMalware Scan
+        timeoutInMinutes: "60"
+        pool:
+          name: Technology-Microsoft-Hosted-Windows
+          demands:
+            - ImageOverride -equals windows-latest
+        workspace:
+          clean: all
+        steps:
+          - template: steps/retrieve-source.yml@Templates
+            parameters:
+              IsIPR: false
+              ArtifactName: Source
+              DownloadPath: $(Pipeline.Workspace)/Source
+
+          - pwsh: |
+              Start-Process powershell.exe -ArgumentList "Update-MpSignature -UpdateSource MicrosoftUpdateServer" -Wait
+              Write-Output "updated the definitions successfully"
+            displayName: Antimalware Scan task
+
+          - template: Pipelines/Templates/AntiMalware/AntiMalware.step.yml@antiMalwareTemplate
+            parameters:
+              scanType: Directory
+              scanDirectory: $(Pipeline.Workspace)\Source
+              artifactName: AntimalwareResults_Source
+              os: Windows_NT
+
   - stage: BlackDuckWindows
     displayName: Black Duck - Windows
     dependsOn: BuildWithShims
@@ -606,44 +639,11 @@ stages:
               Phase: PLANNING
               RemoveTargetVersion: false
 
-      - job: AntiMalwareScan
-        displayName: AntiMalware Scan
-        dependsOn:
-          - BlackDuckInitialisation
-          - BlackDuckClone
-        condition: and(succeeded(), eq(dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'], 'true'))
-        timeoutInMinutes: "60"
-        pool:
-          name: Technology-Microsoft-Hosted-Windows
-          demands:
-            - ImageOverride -equals windows-latest
-        workspace:
-          clean: all
-        steps:
-          - template: steps/retrieve-source.yml@Templates
-            parameters:
-              IsIPR: false
-              ArtifactName: Source
-              DownloadPath: $(Pipeline.Workspace)/Source
-
-          - pwsh: |
-              Start-Process powershell.exe -ArgumentList "Update-MpSignature -UpdateSource MicrosoftUpdateServer" -Wait
-              Write-Output "updated the definitions successfully"
-            displayName: Antimalware Scan task
-
-          - template: Pipelines/Templates/AntiMalware/AntiMalware.step.yml@antiMalwareTemplate
-            parameters:
-              scanType: Directory
-              scanDirectory: $(Pipeline.Workspace)\Source
-              artifactName: AntimalwareResults_Source
-              os: Windows_NT
-
       - job: BlackDuckScan
         displayName: Black Duck Scan
         dependsOn:
           - BlackDuckInitialisation
           - BlackDuckClone
-          - AntiMalwareScan
         condition: and(succeeded(), eq(dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'], 'true'))
         timeoutInMinutes: "120"
         pool:
