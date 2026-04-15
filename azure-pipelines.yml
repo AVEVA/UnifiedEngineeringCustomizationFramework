@@ -25,7 +25,7 @@ resources:
 parameters:
   - name: EnableSecurityValidation
     type: string
-    default: "false"
+    default: "true"
   - name: EnableUbuntuBlackDuckComparison
     type: string
     default: "false"
