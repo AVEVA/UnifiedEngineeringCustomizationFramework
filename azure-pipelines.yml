@@ -473,6 +473,10 @@ stages:
           Analysers: []
           DirectSarif:
             - AntimalwareResults_Source
+          UbuntuPoolName: Technology-Microsoft-Hosted-Ubuntu
+          UbuntuPoolDemands:
+            - ImageOverride -equals ubuntu-latest
+            - WorkFolder -equals /mnt/storage/sdc/storage
 
   - stage: BlackDuckWindows
     displayName: Black Duck - Windows
