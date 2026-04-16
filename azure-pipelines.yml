@@ -1130,8 +1130,8 @@ stages:
                 - ImageOverride -equals ubuntu-latest
                 - WorkFolder -equals /mnt/storage/sdc/storage
               WindowsPoolName: Technology-Microsoft-Hosted-Windows
-            WindowsPoolDemands:
-              - ImageOverride -equals windows-latest
-            IsIPR: false
-            ProjectName: $(BlackDuckProjectName)
-            PackageVersion: $(Build.SourceBranchName)-$(Build.BuildId)-components
+              WindowsPoolDemands:
+                - ImageOverride -equals windows-latest
+              IsIPR: false
+              ProjectName: $(BlackDuckProjectName)
+              PackageVersion: $(Build.SourceBranchName)-$(Build.BuildId)-components
