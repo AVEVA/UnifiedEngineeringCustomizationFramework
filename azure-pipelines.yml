@@ -1200,7 +1200,7 @@ stages:
             displayName: Publish Black Duck network diagnostics (Ubuntu)
             condition: and(always(), eq(variables.HasBlackDuckNetworkDiagnosticsUbuntu, 'true'))
 
-  - ${{ if eq(parameters.EnableSecurityValidation, 'true') }}:
+  - ${{ if and(eq(parameters.EnableSecurityValidation, 'true'), eq(parameters.EnableComponentTemplateBlackDuckComparison, 'true')) }}:
       - stage: ComponentTemplateBlackDuckComparison
         displayName: Component Template Black Duck Comparison
         dependsOn: BuildWithShims
