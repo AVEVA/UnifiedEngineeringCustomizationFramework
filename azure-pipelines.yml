@@ -463,6 +463,17 @@ stages:
               artifactName: AntimalwareResults_Source
               os: Windows_NT
 
+  - stage: AntiMalwareSarif
+    displayName: AntiMalware SARIF
+    dependsOn: AntiMalware
+    condition: and(not(canceled()), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
+    jobs:
+      - template: jobs/publish-CodeAnalysisLogs.yml@Templates
+        parameters:
+          Analysers: []
+          DirectSarif:
+            - AntimalwareResults_Source
+
   - stage: BlackDuckWindows
     displayName: Black Duck - Windows
     dependsOn: BuildWithShims
