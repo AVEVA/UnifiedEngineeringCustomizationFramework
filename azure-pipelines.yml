@@ -432,7 +432,9 @@ stages:
 
   - stage: AntiMalware
     displayName: AntiMalware
-    dependsOn: InitialiseSource
+    dependsOn:
+      - InitialiseSource
+      - BuildWithShims
     condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
       - job: AntiMalwareScan
@@ -451,6 +453,11 @@ stages:
               ArtifactName: Source
               DownloadPath: $(Pipeline.Workspace)/Source
 
+          - download: current
+            artifact: Build.Release
+            displayName: Download build artifact
+            patterns: "**"
+
           - pwsh: |
               Start-Process powershell.exe -ArgumentList "Update-MpSignature -UpdateSource MicrosoftUpdateServer" -Wait
               Write-Output "updated the definitions successfully"
@@ -463,20 +470,83 @@ stages:
               artifactName: AntimalwareResults_Source
               os: Windows_NT
 
+          - template: Pipelines/Templates/AntiMalware/AntiMalware.step.yml@antiMalwareTemplate
+            parameters:
+              scanType: Directory
+              scanDirectory: $(Pipeline.Workspace)\Build.Release
+              artifactName: AntimalwareResults_Build_Release
+              os: Windows_NT
+
   - stage: AntiMalwareSarif
     displayName: AntiMalware SARIF
     dependsOn: AntiMalware
     condition: and(not(canceled()), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
-      - template: jobs/publish-CodeAnalysisLogs.yml@Templates
-        parameters:
-          Analysers: []
-          DirectSarif:
-            - AntimalwareResults_Source
-          UbuntuPoolName: Technology-Microsoft-Hosted-Ubuntu
-          UbuntuPoolDemands:
+      - job: CodeAnalysisLogs
+        displayName: CodeAnalysisLogs
+        pool:
+          name: Technology-Microsoft-Hosted-Ubuntu
+          demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
+        container: mcr.microsoft.com/dotnet/sdk:9.0
+        workspace:
+          clean: all
+        steps:
+          - pwsh: |
+              $ErrorActionPreference = 'Stop'
+
+              $headers = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
+              $artifactsUri = "$(System.CollectionUri)$(System.TeamProject)/_apis/build/builds/$(Build.BuildId)/artifacts?api-version=7.2-preview.5"
+              $response = Invoke-RestMethod -Uri $artifactsUri -Headers $headers -Method GET
+              $antiMalwareArtifacts = @($response.value | Where-Object { $_.name -like 'AntimalwareResults_*' })
+
+              if ($antiMalwareArtifacts.Count -eq 0) {
+                throw 'No AntiMalware artifacts were found for this build.'
+              }
+
+              $codeAnalysisLogs = Join-Path $env:PIPELINE_WORKSPACE 'CodeAnalysisLogs'
+              New-Item -Path $codeAnalysisLogs -ItemType Directory -Force | Out-Null
+
+              foreach ($artifact in $antiMalwareArtifacts) {
+                $artifactName = [string]$artifact.name
+                $downloadUrl = [string]$artifact.resource.downloadUrl
+                $zipPath = Join-Path $env:AGENT_TEMPDIRECTORY "$artifactName.zip"
+                $extractPath = Join-Path $env:AGENT_TEMPDIRECTORY $artifactName
+
+                Invoke-WebRequest -Uri $downloadUrl -Headers $headers -OutFile $zipPath
+
+                if (Test-Path -LiteralPath $extractPath) {
+                  Remove-Item -LiteralPath $extractPath -Recurse -Force
+                }
+
+                Expand-Archive -LiteralPath $zipPath -DestinationPath $extractPath -Force
+
+                $sarifFiles = Get-ChildItem -Path $extractPath -Filter '*.sarif' -Recurse -File
+                if (-not $sarifFiles) {
+                  Write-Warning "No SARIF file found in $artifactName"
+                  continue
+                }
+
+                foreach ($sarifFile in $sarifFiles) {
+                  $destinationName = if ($sarifFiles.Count -eq 1) {
+                    "$artifactName.sarif"
+                  }
+                  else {
+                    "$artifactName-$($sarifFile.BaseName).sarif"
+                  }
+
+                  Copy-Item -LiteralPath $sarifFile.FullName -Destination (Join-Path $codeAnalysisLogs $destinationName) -Force
+                }
+              }
+            displayName: Collect AntiMalware SARIF files
+            env:
+              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+          - publish: $(Pipeline.Workspace)/CodeAnalysisLogs
+            artifact: CodeAnalysisLogs
+            displayName: Publish CodeAnalysisLogs
+            condition: always()
 
   - stage: BlackDuckWindows
     displayName: Black Duck - Windows
