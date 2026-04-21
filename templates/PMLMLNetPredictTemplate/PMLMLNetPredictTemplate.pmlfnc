@@ -1,0 +1,50 @@
+--------------------------------------------------------------------------------------------------
+--
+-- (c) Copyright  2024 to Current Year  AVEVA Solutions Limited
+--
+-- File:            PMLMLNetPredictTemplate.pmlfnc
+-- Author:          AVEVA
+--   Type:         
+--   Group:         
+--                  
+--   Keyword:     
+--   Module:        AVEVA E3D Design
+--   Replaces:
+--
+--
+-- Description:
+--   Function to get an array of predictions from your ML NET Model
+-----------------------------------------------------------------------------------------------------
+define function !!PMLMLNetPredictTemplate(!element is dbref) is ARRAY
+	
+	import 'Aveva.Core3D.Interaction.Generic'
+	handle (1000, 0)
+	-- Already imported, safe to ignore
+	elsehandle any
+	  write /t error.text
+	  -- TODO add sensible error handling
+	endhandle
+
+	using namespace 'Aveva.Core3D.Interaction.Generic.PredictiveGenDAI'
+
+	--Import and create an object for the Prediction
+	!predictHelper = object PREDICT('INSERT_ML_MODEL_NAME')
+	!predictHelper.LoadModel()
+	!featureList = !predictHelper.GetFeaturesList()
+
+	--Add features to your Predict Object
+	!features = object FEATUREOPTIONS()
+	
+	-- Repeat for all features you want to include
+	!features.addFeature('INSERT_FEATURE_NAME', 'INSERT_FEATURE_VALUE')
+
+	--Assign Features to predict helper to enable predictions
+	!predictHelper.SetFeatures(!features)
+	
+	--Get predictions
+	!predictions = object ARRAY()
+	!predictions.append(!predictHelper.PredictValue())
+
+	return !predictions
+	
+endfunction
