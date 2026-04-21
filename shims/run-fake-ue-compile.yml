@@ -347,13 +347,7 @@ steps:
 
       foreach ($project in $projects) {
           Write-Host ("Building shim assembly: {0}" -f $project.Name) -ForegroundColor Cyan
-          $shimBuildArgs = @(
-              'build',
-              $project.FullName,
-              '-c',
-              $Configuration,
-              '-nologo'
-          )
+          $shimBuildArgs = 'build', $project.FullName, '-c', $Configuration, '-nologo'
 
           if ($Rebuild) {
               $shimBuildArgs += '-t:Rebuild'
@@ -431,7 +425,7 @@ steps:
 
       Set-Content -LiteralPath $generatedRunnerPath -Value $runnerScript -Encoding utf8
 
-      $runnerArgs = @(
+            $runnerArgs =
                 '-NoProfile',
                 '-File',
                 $generatedRunnerPath,
@@ -449,7 +443,6 @@ steps:
                 '${{ parameters.GeneratedShimPropsPath }}',
                 '-ShimOutputPath',
                 '${{ parameters.ShimOutputPath }}'
-      )
 
       if ('${{ parameters.Rebuild }}' -eq 'True') {
         $runnerArgs += '-Rebuild'
