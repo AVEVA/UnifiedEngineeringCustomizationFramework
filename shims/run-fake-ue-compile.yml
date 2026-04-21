@@ -423,20 +423,30 @@ steps:
       }
       '@
 
-            Set-Content -LiteralPath $generatedRunnerPath -Value $runnerScript -Encoding utf8;
+            Set-Content -LiteralPath $generatedRunnerPath -Value $runnerScript -Encoding utf8
+        displayName: Generate fake UE compile helper
 
-            $rebuildArgs = @()
-            if ('${{ parameters.Rebuild }}' -eq 'True') {
-                $rebuildArgs = @('-Rebuild')
-            }
+    - ${{ if ne(parameters.Rebuild, true) }}:
+        - pwsh: |
+                & pwsh -NoProfile -File '${{ parameters.GeneratedRunnerPath }}' `
+                    -Directory '${{ parameters.Directory }}' `
+                    -Configuration '${{ parameters.Configuration }}' `
+                    -ShimManifestPath '${{ parameters.ShimManifestPath }}' `
+                    -GeneratedShimProjectsPath '${{ parameters.GeneratedShimProjectsPath }}' `
+                    -GeneratedShimSourcesPath '${{ parameters.GeneratedShimSourcesPath }}' `
+                    -GeneratedShimPropsPath '${{ parameters.GeneratedShimPropsPath }}' `
+                    -ShimOutputPath '${{ parameters.ShimOutputPath }}'
+            displayName: Run fake UE compile helper
 
-            & pwsh -NoProfile -File $generatedRunnerPath `
-                -Directory '${{ parameters.Directory }}' `
-                -Configuration '${{ parameters.Configuration }}' `
-                -ShimManifestPath '${{ parameters.ShimManifestPath }}' `
-                -GeneratedShimProjectsPath '${{ parameters.GeneratedShimProjectsPath }}' `
-                -GeneratedShimSourcesPath '${{ parameters.GeneratedShimSourcesPath }}' `
-                -GeneratedShimPropsPath '${{ parameters.GeneratedShimPropsPath }}' `
-                -ShimOutputPath '${{ parameters.ShimOutputPath }}' `
-                @rebuildArgs
-        displayName: Generate and run fake UE compile helper
+    - ${{ if eq(parameters.Rebuild, true) }}:
+        - pwsh: |
+                & pwsh -NoProfile -File '${{ parameters.GeneratedRunnerPath }}' `
+                    -Directory '${{ parameters.Directory }}' `
+                    -Configuration '${{ parameters.Configuration }}' `
+                    -ShimManifestPath '${{ parameters.ShimManifestPath }}' `
+                    -GeneratedShimProjectsPath '${{ parameters.GeneratedShimProjectsPath }}' `
+                    -GeneratedShimSourcesPath '${{ parameters.GeneratedShimSourcesPath }}' `
+                    -GeneratedShimPropsPath '${{ parameters.GeneratedShimPropsPath }}' `
+                    -ShimOutputPath '${{ parameters.ShimOutputPath }}' `
+                    -Rebuild
+            displayName: Run fake UE compile helper (Rebuild)
