@@ -348,10 +348,10 @@ steps:
       foreach ($project in $projects) {
           Write-Host ("Building shim assembly: {0}" -f $project.Name) -ForegroundColor Cyan
           $shimBuildArgs = @(
-              'build'
-              $project.FullName
-              '-c'
-              $Configuration
+              'build',
+              $project.FullName,
+              '-c',
+              $Configuration,
               '-nologo'
           )
 
@@ -432,23 +432,23 @@ steps:
       Set-Content -LiteralPath $generatedRunnerPath -Value $runnerScript -Encoding utf8
 
       $runnerArgs = @(
-        '-NoProfile'
-        '-File'
-        $generatedRunnerPath
-        '-Directory'
-        '${{ parameters.Directory }}'
-        '-Configuration'
-        '${{ parameters.Configuration }}'
-        '-ShimManifestPath'
-        '${{ parameters.ShimManifestPath }}'
-        '-GeneratedShimProjectsPath'
-        '${{ parameters.GeneratedShimProjectsPath }}'
-        '-GeneratedShimSourcesPath'
-        '${{ parameters.GeneratedShimSourcesPath }}'
-        '-GeneratedShimPropsPath'
-        '${{ parameters.GeneratedShimPropsPath }}'
-        '-ShimOutputPath'
-        '${{ parameters.ShimOutputPath }}'
+                '-NoProfile',
+                '-File',
+                $generatedRunnerPath,
+                '-Directory',
+                '${{ parameters.Directory }}',
+                '-Configuration',
+                '${{ parameters.Configuration }}',
+                '-ShimManifestPath',
+                '${{ parameters.ShimManifestPath }}',
+                '-GeneratedShimProjectsPath',
+                '${{ parameters.GeneratedShimProjectsPath }}',
+                '-GeneratedShimSourcesPath',
+                '${{ parameters.GeneratedShimSourcesPath }}',
+                '-GeneratedShimPropsPath',
+                '${{ parameters.GeneratedShimPropsPath }}',
+                '-ShimOutputPath',
+                '${{ parameters.ShimOutputPath }}'
       )
 
       if ('${{ parameters.Rebuild }}' -eq 'True') {
