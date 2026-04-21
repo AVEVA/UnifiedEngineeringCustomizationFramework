@@ -22,21 +22,15 @@ resources:
       name: Architecture/Architecture
       ref: refs/heads/antiMalwareVersions/latest
 
-parameters:
-  - name: EnableSecurityValidation
-    type: string
-    default: "true"
-
 variables:
   - template: variables.yml@Templates
   - name: CoverityProjectTeam
     value: .RnD.Polaris.Dabacon-Products.SecurityAdvisors
-  - name: CoverityCliVersion
-    value: 2025.9.0
   - name: BlackDuckProjectName
     value: AVEVA.UnifiedEngineeringCustomizationFramework
 
 trigger:
+  batch: true
   branches:
     include:
       - main
@@ -51,107 +45,89 @@ stages:
   - stage: InitialiseSource
     displayName: Initialise Source
     jobs:
-      - job: Source
-        displayName: Publish Source
-        pool:
-          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
-          demands:
-            - ImageOverride -equals ubuntu-latest
-            - WorkFolder -equals /mnt/storage/sdc/storage
-        container: mcr.microsoft.com/dotnet/sdk:9.0
-        workspace:
-          clean: all
-        steps:
-          - checkout: self
-            fetchDepth: "0"
-            path: Source
+      - template: jobs/publish-source.yml@Templates
+        parameters:
+          JobName: Source
+          DisplayName: Publish Source
+          CheckoutTemplates: true
+          PreparationSteps:
+            - pwsh: |
+                $sourceRoot = "$(Pipeline.Workspace)/Source"
+                $probeRoot = Join-Path $sourceRoot 'detector-coverage-probe'
+                $classicProbeRoot = Join-Path $probeRoot 'ClassicProbe'
+                $sdkProbeRoot = Join-Path $probeRoot 'SdkProbe'
 
-          - checkout: Templates
-            fetchDepth: "1"
-            path: Templates
+                New-Item -Path $probeRoot -ItemType Directory -Force | Out-Null
+                New-Item -Path $classicProbeRoot -ItemType Directory -Force | Out-Null
+                New-Item -Path $sdkProbeRoot -ItemType Directory -Force | Out-Null
 
-          - pwsh: |
-              $sourceRoot = "$(Pipeline.Workspace)/Source"
-              $probeRoot = Join-Path $sourceRoot 'detector-coverage-probe'
-              $classicProbeRoot = Join-Path $probeRoot 'ClassicProbe'
-              $sdkProbeRoot = Join-Path $probeRoot 'SdkProbe'
+                $classicPackagesConfig = @(
+                  '<?xml version="1.0" encoding="utf-8"?>'
+                  '<packages>'
+                  '  <package id="Newtonsoft.Json" version="13.0.3" targetFramework="net481" />'
+                  '</packages>'
+                ) -join "`n"
 
-              New-Item -Path $probeRoot -ItemType Directory -Force | Out-Null
-              New-Item -Path $classicProbeRoot -ItemType Directory -Force | Out-Null
-              New-Item -Path $sdkProbeRoot -ItemType Directory -Force | Out-Null
+                $classicProject = @(
+                  '<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">'
+                  '  <PropertyGroup>'
+                  '    <Configuration Condition=" ''$(Configuration)'' == '''' ">Debug</Configuration>'
+                  '    <Platform Condition=" ''$(Platform)'' == '''' ">AnyCPU</Platform>'
+                  '    <OutputType>Library</OutputType>'
+                  '    <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>'
+                  '    <RootNamespace>ClassicProbe</RootNamespace>'
+                  '    <AssemblyName>ClassicProbe</AssemblyName>'
+                  '  </PropertyGroup>'
+                  '  <ItemGroup>'
+                  '    <Compile Include="Class1.cs" />'
+                  '    <None Include="packages.config" />'
+                  '  </ItemGroup>'
+                  '  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />'
+                  '</Project>'
+                ) -join "`n"
 
-              $classicPackagesConfig = @(
-                '<?xml version="1.0" encoding="utf-8"?>'
-                '<packages>'
-                '  <package id="Newtonsoft.Json" version="13.0.3" targetFramework="net481" />'
-                '</packages>'
-              ) -join "`n"
+                $classicSource = @(
+                  'namespace ClassicProbe'
+                  '{'
+                  '    public class Class1 { }'
+                  '}'
+                ) -join "`n"
 
-              $classicProject = @(
-                '<Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">'
-                '  <PropertyGroup>'
-                '    <Configuration Condition=" ''$(Configuration)'' == '''' ">Debug</Configuration>'
-                '    <Platform Condition=" ''$(Platform)'' == '''' ">AnyCPU</Platform>'
-                '    <OutputType>Library</OutputType>'
-                '    <TargetFrameworkVersion>v4.8.1</TargetFrameworkVersion>'
-                '    <RootNamespace>ClassicProbe</RootNamespace>'
-                '    <AssemblyName>ClassicProbe</AssemblyName>'
-                '  </PropertyGroup>'
-                '  <ItemGroup>'
-                '    <Compile Include="Class1.cs" />'
-                '    <None Include="packages.config" />'
-                '  </ItemGroup>'
-                '  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />'
-                '</Project>'
-              ) -join "`n"
+                $sdkProject = @(
+                  '<Project Sdk="Microsoft.NET.Sdk">'
+                  '  <PropertyGroup>'
+                  '    <TargetFramework>net8.0</TargetFramework>'
+                  '    <ImplicitUsings>disable</ImplicitUsings>'
+                  '    <Nullable>disable</Nullable>'
+                  '  </PropertyGroup>'
+                  '  <ItemGroup>'
+                  '    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />'
+                  '  </ItemGroup>'
+                  '</Project>'
+                ) -join "`n"
 
-              $classicSource = @(
-                'namespace ClassicProbe'
-                '{'
-                '    public class Class1 { }'
-                '}'
-              ) -join "`n"
+                $sdkSource = @(
+                  'namespace SdkProbe;'
+                  'public class Class1 { }'
+                ) -join "`n"
 
-              $sdkProject = @(
-                '<Project Sdk="Microsoft.NET.Sdk">'
-                '  <PropertyGroup>'
-                '    <TargetFramework>net8.0</TargetFramework>'
-                '    <ImplicitUsings>disable</ImplicitUsings>'
-                '    <Nullable>disable</Nullable>'
-                '  </PropertyGroup>'
-                '  <ItemGroup>'
-                '    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />'
-                '  </ItemGroup>'
-                '</Project>'
-              ) -join "`n"
+                Set-Content -LiteralPath (Join-Path $classicProbeRoot 'packages.config') -Value $classicPackagesConfig -Encoding utf8
+                Set-Content -LiteralPath (Join-Path $classicProbeRoot 'ClassicProbe.csproj') -Value $classicProject -Encoding utf8
+                Set-Content -LiteralPath (Join-Path $classicProbeRoot 'Class1.cs') -Value $classicSource -Encoding utf8
 
-              $sdkSource = @(
-                'namespace SdkProbe;'
-                'public class Class1 { }'
-              ) -join "`n"
+                Set-Content -LiteralPath (Join-Path $sdkProbeRoot 'SdkProbe.csproj') -Value $sdkProject -Encoding utf8
+                Set-Content -LiteralPath (Join-Path $sdkProbeRoot 'Class1.cs') -Value $sdkSource -Encoding utf8
 
-              Set-Content -LiteralPath (Join-Path $classicProbeRoot 'packages.config') -Value $classicPackagesConfig -Encoding utf8
-              Set-Content -LiteralPath (Join-Path $classicProbeRoot 'ClassicProbe.csproj') -Value $classicProject -Encoding utf8
-              Set-Content -LiteralPath (Join-Path $classicProbeRoot 'Class1.cs') -Value $classicSource -Encoding utf8
+                New-Item -Path (Join-Path $sourceRoot '.artifactignore') -ItemType File -Force | Out-Null
+              displayName: Prepare Source artifact
 
-              Set-Content -LiteralPath (Join-Path $sdkProbeRoot 'SdkProbe.csproj') -Value $sdkProject -Encoding utf8
-              Set-Content -LiteralPath (Join-Path $sdkProbeRoot 'Class1.cs') -Value $sdkSource -Encoding utf8
-
-              New-Item -Path (Join-Path $sourceRoot '.artifactignore') -ItemType File -Force | Out-Null
-            displayName: Prepare Source artifact
-
-          - publish: $(Pipeline.Workspace)/Source
-            artifact: Source
-            displayName: Publish Source
-
-          - publish: $(Pipeline.Workspace)/Templates
-            artifact: Templates
-            displayName: Publish Templates
+      - template: jobs/publish-templates.yml@Templates
+        parameters:
+          JobName: ArtifactTemplates
 
   - stage: BuildWithShims
     displayName: Build With Shims
     dependsOn: InitialiseSource
-    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
       - job: BuildWithShims
         displayName: Build With Shims
@@ -256,9 +232,7 @@ stages:
 
   - template: uecf/component-coverity-stage.yml@Templates
     parameters:
-      EnableSecurityValidation: ${{ parameters.EnableSecurityValidation }}
       CoverityTeamName: $(CoverityProjectTeam)
-      CoverityVersion: $(CoverityCliVersion)
       ProjectName: $(BlackDuckProjectName)
 
   - stage: AntiMalware
@@ -266,120 +240,21 @@ stages:
     dependsOn:
       - InitialiseSource
       - BuildWithShims
-    condition: and(succeeded(), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
-      - job: AntiMalwareScan
-        displayName: AntiMalware Scan
-        timeoutInMinutes: "60"
-        pool:
-          name: Dabacon-Products-Microsoft-Hosted-Windows
-          demands:
-            - ImageOverride -equals windows-latest
-        workspace:
-          clean: all
-        steps:
-          - template: steps/retrieve-source.yml@Templates
-            parameters:
-              IsIPR: false
-              ArtifactName: Source
-              DownloadPath: $(Pipeline.Workspace)/Source
-
-          - download: current
-            artifact: Build.Release
-            displayName: Download build artifact
-            patterns: "**"
-
-          - pwsh: |
-              Start-Process powershell.exe -ArgumentList "Update-MpSignature -UpdateSource MicrosoftUpdateServer" -Wait
-              Write-Output "updated the definitions successfully"
-            displayName: Antimalware Scan task
-
-          - template: Pipelines/Templates/AntiMalware/AntiMalware.step.yml@antiMalwareTemplate
-            parameters:
-              scanType: Directory
-              scanDirectory: $(Pipeline.Workspace)\Source
-              artifactName: AntimalwareResults_Source
-              os: Windows_NT
-
-          - template: Pipelines/Templates/AntiMalware/AntiMalware.step.yml@antiMalwareTemplate
-            parameters:
-              scanType: Directory
-              scanDirectory: $(Pipeline.Workspace)\Build.Release
-              artifactName: AntimalwareResults_Build_Release
-              os: Windows_NT
+      - template: jobs/antimalware.yml@Templates
+        parameters:
+          JobName: AntiMalwareScan
 
   - stage: AntiMalwareSarif
     displayName: AntiMalware SARIF
     dependsOn: AntiMalware
-    condition: and(not(canceled()), ${{ eq(parameters.EnableSecurityValidation, 'true') }})
     jobs:
-      - job: CodeAnalysisLogs
-        displayName: CodeAnalysisLogs
-        pool:
-          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
-          demands:
-            - ImageOverride -equals ubuntu-latest
-            - WorkFolder -equals /mnt/storage/sdc/storage
-        container: mcr.microsoft.com/dotnet/sdk:9.0
-        workspace:
-          clean: all
-        steps:
-          - pwsh: |
-              $ErrorActionPreference = 'Stop'
-
-              $headers = @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }
-              $artifactsUri = "$(System.CollectionUri)$(System.TeamProject)/_apis/build/builds/$(Build.BuildId)/artifacts?api-version=7.2-preview.5"
-              $response = Invoke-RestMethod -Uri $artifactsUri -Headers $headers -Method GET
-              $antiMalwareArtifacts = @($response.value | Where-Object { $_.name -like 'AntimalwareResults_*' })
-
-              if ($antiMalwareArtifacts.Count -eq 0) {
-                throw 'No AntiMalware artifacts were found for this build.'
-              }
-
-              $codeAnalysisLogs = Join-Path $env:PIPELINE_WORKSPACE 'CodeAnalysisLogs'
-              New-Item -Path $codeAnalysisLogs -ItemType Directory -Force | Out-Null
-
-              foreach ($artifact in $antiMalwareArtifacts) {
-                $artifactName = [string]$artifact.name
-                $downloadUrl = [string]$artifact.resource.downloadUrl
-                $zipPath = Join-Path $env:AGENT_TEMPDIRECTORY "$artifactName.zip"
-                $extractPath = Join-Path $env:AGENT_TEMPDIRECTORY $artifactName
-
-                Invoke-WebRequest -Uri $downloadUrl -Headers $headers -OutFile $zipPath
-
-                if (Test-Path -LiteralPath $extractPath) {
-                  Remove-Item -LiteralPath $extractPath -Recurse -Force
-                }
-
-                Expand-Archive -LiteralPath $zipPath -DestinationPath $extractPath -Force
-
-                $sarifFiles = Get-ChildItem -Path $extractPath -Filter '*.sarif' -Recurse -File
-                if (-not $sarifFiles) {
-                  Write-Warning "No SARIF file found in $artifactName"
-                  continue
-                }
-
-                foreach ($sarifFile in $sarifFiles) {
-                  $destinationName = if ($sarifFiles.Count -eq 1) {
-                    "$artifactName.sarif"
-                  }
-                  else {
-                    "$artifactName-$($sarifFile.BaseName).sarif"
-                  }
-
-                  Copy-Item -LiteralPath $sarifFile.FullName -Destination (Join-Path $codeAnalysisLogs $destinationName) -Force
-                }
-              }
-            displayName: Collect AntiMalware SARIF files
-            env:
-              SYSTEM_ACCESSTOKEN: $(System.AccessToken)
-
-          - publish: $(Pipeline.Workspace)/CodeAnalysisLogs
-            artifact: CodeAnalysisLogs
-            displayName: Publish CodeAnalysisLogs
-            condition: always()
+      - template: jobs/publish-CodeAnalysisLogs.yml@Templates
+        parameters:
+          DirectSarif:
+            - AntimalwareResults_Source
+            - AntimalwareResults_Build_Release
 
   - template: uecf/component-blackduck-stage.yml@Templates
     parameters:
-      EnableSecurityValidation: ${{ parameters.EnableSecurityValidation }}
       BlackDuckProjectName: $(BlackDuckProjectName)
