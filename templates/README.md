@@ -259,7 +259,7 @@ You need a simple starting point for PML form/grid development and plan to build
 The PMLMLNetPredictTemplate provides a foundation for integrating machine learning predictions into AVEVA Unified Engineering using ML.NET. It includes:
 
 - **PMLMLNetPredictTemplateMethods.cs** - C# implementation of ML.NET prediction logic
-- **getSuppoPrediction.pmlfnc** - PML function definition file for invoking predictions
+- **PMLMLNetPredictTemplate.pmlfnc** - PML function definition file for invoking predictions
 - **PMLMLNetPredictTemplate.csproj** - C# project file with ML.NET package references
 
 **Use When:**  
