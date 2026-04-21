@@ -10,6 +10,7 @@ param(
     [string]$ShimProjectsPath,
     [string]$ShimManifestPath,
     [string]$GeneratedShimProjectsPath,
+    [string]$GeneratedShimSourcesPath,
     [string]$ShimOutputPath,
     [switch]$Rebuild
 )
@@ -36,6 +37,10 @@ if (-not $GeneratedShimProjectsPath) {
     $GeneratedShimProjectsPath = Join-Path $repoRoot '.tmp\generated-shims'
 }
 
+if (-not $GeneratedShimSourcesPath) {
+    $GeneratedShimSourcesPath = Join-Path $repoRoot '.tmp\generated-shim-sources'
+}
+
 if (-not $ShimOutputPath) {
     $ShimOutputPath = Join-Path $ShimProjectsPath "artifacts\$Configuration"
 }
@@ -43,6 +48,7 @@ if (-not $ShimOutputPath) {
 $resolvedShimProjectsPath = (Resolve-Path $ShimProjectsPath).Path
 $resolvedShimManifestPath = (Resolve-Path $ShimManifestPath).Path
 $resolvedGeneratedShimProjectsPath = [System.IO.Path]::GetFullPath($GeneratedShimProjectsPath)
+$resolvedGeneratedShimSourcesPath = [System.IO.Path]::GetFullPath($GeneratedShimSourcesPath)
 $resolvedShimOutputDirectory = [System.IO.Path]::GetFullPath($ShimOutputPath)
 $shimDirectoryBuildPropsPath = Join-Path $resolvedShimProjectsPath 'Directory.Build.props'
 $buildScriptPath = Join-Path $PSScriptRoot 'Build-AddIns.ps1'
@@ -123,7 +129,12 @@ if (Test-Path -LiteralPath $resolvedGeneratedShimProjectsPath) {
     Remove-Item -LiteralPath $resolvedGeneratedShimProjectsPath -Recurse -Force
 }
 
+if (Test-Path -LiteralPath $resolvedGeneratedShimSourcesPath) {
+    Remove-Item -LiteralPath $resolvedGeneratedShimSourcesPath -Recurse -Force
+}
+
 $null = New-Item -ItemType Directory -Path $resolvedGeneratedShimProjectsPath -Force
+$null = New-Item -ItemType Directory -Path $resolvedGeneratedShimSourcesPath -Force
 
 foreach ($projectEntry in $shimProjects.GetEnumerator()) {
     $projectName = [string]$projectEntry.Key
@@ -144,7 +155,38 @@ foreach ($projectEntry in $shimProjects.GetEnumerator()) {
     $projectLines.Add('  </PropertyGroup>')
 
     $sourcePaths = [System.Collections.Generic.List[string]]::new()
-    if ($projectConfig.ContainsKey('Sources')) {
+    if ($projectConfig.ContainsKey('SourceFiles')) {
+        $projectSourceRoot = Join-Path $resolvedGeneratedShimSourcesPath $projectName
+        $null = New-Item -ItemType Directory -Path $projectSourceRoot -Force
+
+        foreach ($sourceFile in @($projectConfig.SourceFiles)) {
+            if ($null -eq $sourceFile) {
+                continue
+            }
+
+            $sourceRelativePath = [string]$sourceFile.Path
+            if ([string]::IsNullOrWhiteSpace($sourceRelativePath)) {
+                continue
+            }
+
+            $sourceOutputPath = Join-Path $projectSourceRoot $sourceRelativePath
+            $sourceOutputDirectory = Split-Path -Path $sourceOutputPath -Parent
+            if (-not [string]::IsNullOrWhiteSpace($sourceOutputDirectory)) {
+                $null = New-Item -ItemType Directory -Path $sourceOutputDirectory -Force
+            }
+
+            $sourceContent = if ($sourceFile.ContainsKey('Content')) {
+                [string]$sourceFile.Content
+            }
+            else {
+                [string]$sourceFile.content
+            }
+
+            Set-Content -LiteralPath $sourceOutputPath -Value $sourceContent -Encoding utf8
+            $null = $sourcePaths.Add($sourceOutputPath)
+        }
+    }
+    elseif ($projectConfig.ContainsKey('Sources')) {
         foreach ($sourceEntry in @($projectConfig.Sources)) {
             if (-not [string]::IsNullOrWhiteSpace([string]$sourceEntry)) {
                 $sourcePath = [string]$sourceEntry

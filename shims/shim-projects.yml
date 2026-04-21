@@ -7,103 +7,1725 @@ parameters:
     default:
       - name: "Aveva.ApplicationFramework"
         rootNamespace: ""
-        sources:
-          - "src/ApplicationFramework.cs"
+        sourceFiles:
+          - path: "src/ApplicationFramework.cs"
+            content: |-
+              using System;
+              using System.Collections.Generic;
+
+              namespace Aveva.ApplicationFramework
+              {
+                  public interface IAddinInjected
+                  {
+                      string Name { get; }
+
+                      string Description { get; }
+
+                      void Start(IDependencyResolver resolver);
+
+                      void Start(ServiceManager serviceManager);
+
+                      void Stop();
+                  }
+
+                  public interface IDependencyResolver
+                  {
+                  }
+
+                  public sealed class ServiceManager
+                  {
+                  }
+
+                  public static class DependencyResolver
+                  {
+                      private static readonly Aveva.ApplicationFramework.Presentation.WindowManager s_windowManager = new Aveva.ApplicationFramework.Presentation.WindowManager();
+                      private static readonly Aveva.ApplicationFramework.Presentation.CommandManager s_commandManager = new Aveva.ApplicationFramework.Presentation.CommandManager();
+                      private static readonly Dictionary<Type, object> s_services = new Dictionary<Type, object>
+                      {
+                          { typeof(Aveva.ApplicationFramework.Presentation.IWindowManager), s_windowManager },
+                          { typeof(Aveva.ApplicationFramework.Presentation.ICommandManager), s_commandManager },
+                          { typeof(Aveva.ApplicationFramework.Presentation.ICommandBarManager), s_windowManager.CommandBarManager },
+                      };
+
+                      public static T GetImplementationOf<T>() where T : class
+                      {
+                          if (s_services.TryGetValue(typeof(T), out object service))
+                          {
+                              return service as T;
+                          }
+
+                          return null;
+                      }
+                  }
+
+                  public static class Log
+                  {
+                      private static readonly LoggerProxy s_logger = new LoggerProxy();
+
+                      public static LoggerProxy Logger()
+                      {
+                          return s_logger;
+                      }
+                  }
+
+                  public sealed class LoggerProxy
+                  {
+                      public void MessageFormat(string format, params object[] args)
+                      {
+                      }
+                  }
+              }
         projectReferences:
           - "Aveva.ApplicationFramework.Presentation"
       - name: "Aveva.ApplicationFramework.Implementation"
         rootNamespace: ""
-        sources: []
+        sourceFiles: []
         projectReferences: []
       - name: "Aveva.ApplicationFramework.Presentation"
         rootNamespace: ""
-        sources:
-          - "src/ApplicationFrameworkPresentation.cs"
+        sourceFiles:
+          - path: "src/ApplicationFrameworkPresentation.cs"
+            content: |-
+              using System;
+              using System.Collections.Generic;
+              using System.ComponentModel;
+              using System.Windows.Forms;
+
+              namespace Aveva.ApplicationFramework.Presentation
+              {
+                  public class Command
+                  {
+                      public string Key { get; set; }
+
+                      public IList<string> List { get; } = new List<string>();
+
+                      public object Value { get; set; }
+
+                      public bool Checked { get; set; }
+
+                      public virtual void Execute()
+                      {
+                      }
+                  }
+
+                  public enum DockedPosition
+                  {
+                      Left,
+                      Right,
+                      Top,
+                      Bottom,
+                  }
+
+                  public class DockedWindow
+                  {
+                      public event CancelEventHandler Closing;
+
+                      public event EventHandler Closed;
+
+                      public string Key { get; set; }
+
+                      public string Title { get; set; }
+
+                      public Control Content { get; set; }
+
+                      public DockedPosition Position { get; set; }
+
+                      public int Width { get; set; }
+
+                      public bool SaveLayout { get; set; }
+
+                      public bool Visible { get; private set; }
+
+                      public void Show()
+                      {
+                          Visible = true;
+                      }
+
+                      public void Hide()
+                      {
+                          Visible = false;
+                      }
+
+                      public void Close()
+                      {
+                          CancelEventArgs args = new CancelEventArgs();
+                          Closing?.Invoke(this, args);
+                          if (args.Cancel)
+                          {
+                              return;
+                          }
+
+                          Visible = false;
+                          Closed?.Invoke(this, EventArgs.Empty);
+                      }
+                  }
+
+                  public interface IWindowManager
+                  {
+                      event EventHandler WindowLayoutLoaded;
+
+                      ICommandBarManager CommandBarManager { get; }
+
+                      DockedWindow CreateDockedWindow(string key, string title, Control control, DockedPosition position);
+                  }
+
+                  public interface ICommandManager
+                  {
+                      CommandCollection Commands { get; }
+                  }
+
+                  public interface ICommandBarManager
+                  {
+                      event EventHandler UILoaded;
+
+                      ToolCollection RootTools { get; }
+                  }
+
+                  public interface ITool
+                  {
+                      string Key { get; set; }
+
+                      bool Checked { get; set; }
+
+                      event EventHandler ToolClick;
+                  }
+
+                  public sealed class CommandCollection : List<Command>
+                  {
+                  }
+
+                  public class CommandManager : ICommandManager
+                  {
+                      public CommandCollection Commands { get; } = new CommandCollection();
+                  }
+
+                  public class WindowManager : IWindowManager
+                  {
+                      public event EventHandler WindowLayoutLoaded;
+
+                      public ICommandBarManager CommandBarManager { get; } = new CommandBarManager();
+
+                      public DockedWindow CreateDockedWindow(string key, string title, Control control, DockedPosition position)
+                      {
+                          WindowLayoutLoaded?.Invoke(this, EventArgs.Empty);
+                          return new DockedWindow
+                          {
+                              Key = key,
+                              Title = title,
+                              Content = control,
+                              Position = position,
+                          };
+                      }
+                  }
+
+                  public class CommandBarManager : ICommandBarManager
+                  {
+                      public event EventHandler UILoaded;
+
+                      public ToolCollection RootTools { get; } = new ToolCollection();
+
+                      public void RaiseUiLoaded()
+                      {
+                          UILoaded?.Invoke(this, EventArgs.Empty);
+                      }
+                  }
+
+                  public class ToolEventArgs : EventArgs
+                  {
+                      public string Key { get; set; }
+                  }
+
+                  public delegate void ToolEventHandler(object sender, ToolEventArgs args);
+
+                  public class ToolBase : ITool
+                  {
+                      public string Key { get; set; }
+
+                      public bool Checked { get; set; }
+
+                      public event EventHandler ToolClick;
+
+                      protected void RaiseToolClick()
+                      {
+                          ToolClick?.Invoke(this, EventArgs.Empty);
+                      }
+                  }
+
+                  public class ButtonTool : ToolBase
+                  {
+                  }
+
+                  public class StateButtonTool : ToolBase
+                  {
+                  }
+
+                  public class MenuTool : ToolBase
+                  {
+                      public bool IsContextMenu { get; set; }
+
+                      public ToolCollection Tools { get; } = new ToolCollection();
+                  }
+
+                  public class ToolCollection
+                  {
+                      private readonly Dictionary<string, ITool> _items = new Dictionary<string, ITool>(StringComparer.OrdinalIgnoreCase);
+
+                      public event ToolEventHandler ToolAdded;
+
+                      public ITool this[string key] => _items.TryGetValue(key, out ITool tool) ? tool : null;
+
+                      public bool Contains(string key)
+                      {
+                          return _items.ContainsKey(key);
+                      }
+
+                      public MenuTool AddMenuTool(string key, string caption, object image, string category)
+                      {
+                          MenuTool tool = new MenuTool { Key = key };
+                          _items[key] = tool;
+                          ToolAdded?.Invoke(this, new ToolEventArgs { Key = key });
+                          return tool;
+                      }
+
+                      public ButtonTool AddButtonTool(string key, string caption, object image, string category)
+                      {
+                          ButtonTool tool = new ButtonTool { Key = key };
+                          _items[key] = tool;
+                          ToolAdded?.Invoke(this, new ToolEventArgs { Key = key });
+                          return tool;
+                      }
+
+                      public ITool AddTool(string key)
+                      {
+                          if (_items.TryGetValue(key, out ITool existing))
+                          {
+                              return existing;
+                          }
+
+                          ButtonTool tool = new ButtonTool { Key = key };
+                          _items[key] = tool;
+                          ToolAdded?.Invoke(this, new ToolEventArgs { Key = key });
+                          return tool;
+                      }
+                  }
+
+                  public static class MessageBoxEx
+                  {
+                      public static DialogResult Show(string text)
+                      {
+                          return DialogResult.OK;
+                      }
+
+                      public static DialogResult Show(string text, string caption, MessageBoxButtons buttons, MessageBoxIcon icon)
+                      {
+                          return DialogResult.OK;
+                      }
+                  }
+              }
         projectReferences: []
       - name: "Aveva.Core.Database"
         rootNamespace: ""
-        sources:
-          - "src/Database.cs"
+        sourceFiles:
+          - path: "src/Database.cs"
+            content: |-
+              using System;
+              using System.Collections;
+              using System.Collections.Generic;
+              using Aveva.Core.Geometry;
+              using Aveva.Core.Utilities.Messaging;
+
+              namespace Aveva.Core.Database
+              {
+                  public class DbAttribute
+                  {
+                      public DbAttribute()
+                      {
+                      }
+
+                      public DbAttribute(string name)
+                      {
+                          Name = name;
+                      }
+
+                      public string Name { get; set; }
+
+                      public static DbAttribute GetDbAttribute(string name)
+                      {
+                          return new DbAttribute(name);
+                      }
+                  }
+
+                  public static class DbAttributeInstance
+                  {
+                      public static readonly DbAttribute NAME = new DbAttribute(nameof(NAME));
+                      public static readonly DbAttribute DESC = new DbAttribute(nameof(DESC));
+                      public static readonly DbAttribute BUIL = new DbAttribute(nameof(BUIL));
+                      public static readonly DbAttribute REV = new DbAttribute(nameof(REV));
+                      public static readonly DbAttribute PRES = new DbAttribute(nameof(PRES));
+                      public static readonly DbAttribute HREF = new DbAttribute(nameof(HREF));
+                      public static readonly DbAttribute LNTP = new DbAttribute(nameof(LNTP));
+                      public static readonly DbAttribute HDIR = new DbAttribute(nameof(HDIR));
+                      public static readonly DbAttribute POS = new DbAttribute(nameof(POS));
+                      public static readonly DbAttribute ORI = new DbAttribute(nameof(ORI));
+                      public static readonly DbAttribute FLNN = new DbAttribute(nameof(FLNN));
+                      public static readonly DbAttribute FLNM = new DbAttribute(nameof(FLNM));
+                      public static readonly DbAttribute AREA = new DbAttribute(nameof(AREA));
+                      public static readonly DbAttribute CREF = new DbAttribute(nameof(CREF));
+                      public static readonly DbAttribute ISNAME = new DbAttribute(nameof(ISNAME));
+                      public static readonly DbAttribute MEMB = new DbAttribute(nameof(MEMB));
+                      public static readonly DbAttribute DIAM = new DbAttribute(nameof(DIAM));
+                      public static readonly DbAttribute LCLM = new DbAttribute(nameof(LCLM));
+                      public static readonly DbAttribute LCLMH = new DbAttribute(nameof(LCLMH));
+                      public static readonly DbAttribute XLEN = new DbAttribute(nameof(XLEN));
+                      public static readonly DbAttribute YLEN = new DbAttribute(nameof(YLEN));
+                      public static readonly DbAttribute ZLEN = new DbAttribute(nameof(ZLEN));
+                  }
+
+                  public class DbElementType
+                  {
+                      public DbElementType()
+                      {
+                      }
+
+                      public DbElementType(string name)
+                      {
+                          Name = name;
+                      }
+
+                      public string Name { get; set; }
+
+                      public static DbElementType GetElementType(int hash)
+                      {
+                          return new DbElementType(hash.ToString());
+                      }
+
+                      public static DbElementType GetElementType(string name)
+                      {
+                          return new DbElementType(name);
+                      }
+
+                      public DbAttribute[] SystemAttributes()
+                      {
+                          return Array.Empty<DbAttribute>();
+                      }
+                  }
+
+                  public static class DbElementTypeInstance
+                  {
+                      public static readonly DbElementType SITE = new DbElementType(nameof(SITE));
+                      public static readonly DbElementType ZONE = new DbElementType(nameof(ZONE));
+                      public static readonly DbElementType EQUIPMENT = new DbElementType(nameof(EQUIPMENT));
+                      public static readonly DbElementType CYLINDER = new DbElementType(nameof(CYLINDER));
+                      public static readonly DbElementType BOX = new DbElementType(nameof(BOX));
+                      public static readonly DbElementType NOZZLE = new DbElementType(nameof(NOZZLE));
+                      public static readonly DbElementType PIPE = new DbElementType(nameof(PIPE));
+                      public static readonly DbElementType BRANCH = new DbElementType(nameof(BRANCH));
+                      public static readonly DbElementType GASKET = new DbElementType(nameof(GASKET));
+                      public static readonly DbElementType ELBOW = new DbElementType(nameof(ELBOW));
+                      public static readonly DbElementType TEE = new DbElementType(nameof(TEE));
+                  }
+
+                  public class DbElement
+                  {
+                      public static DbElement GetElement(string name)
+                      {
+                          return new DbElement
+                          {
+                              Name = name,
+                              IsValid = true,
+                          };
+                      }
+
+                      public string Name { get; set; }
+
+                      public bool IsValid { get; set; } = true;
+
+                      public DbElement Previous { get; set; } = new DbElement(false);
+
+                      public DbElement()
+                      {
+                      }
+
+                      private DbElement(bool valid)
+                      {
+                          IsValid = valid;
+                      }
+
+                      public void Delete()
+                      {
+                      }
+
+                      public DbElement Create(int position, DbElementType elementType)
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement CreateAfter(DbElementType elementType)
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement CreateFirst(DbElementType elementType)
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement CreateLast(DbElementType elementType)
+                      {
+                          return new DbElement();
+                      }
+
+                      public void SetAttribute(DbAttribute attribute, object value)
+                      {
+                      }
+
+                      public string GetString(DbAttribute attribute)
+                      {
+                          return string.Empty;
+                      }
+
+                      public bool GetBool(DbAttribute attribute)
+                      {
+                          return false;
+                      }
+
+                      public int GetInteger(DbAttribute attribute)
+                      {
+                          return 0;
+                      }
+
+                      public double GetDouble(DbAttribute attribute)
+                      {
+                          return 0d;
+                      }
+
+                      public DbElement GetElement(DbAttribute attribute)
+                      {
+                          return new DbElement();
+                      }
+
+                      public Direction GetDirection(DbAttribute attribute)
+                      {
+                          return new Direction();
+                      }
+
+                      public Position GetPosition(DbAttribute attribute)
+                      {
+                          return Position.Create(0d, 0d, 0d);
+                      }
+
+                      public Orientation GetOrientation(DbAttribute attribute)
+                      {
+                          return new Orientation();
+                      }
+
+                      public string GetAsString(DbAttribute attribute)
+                      {
+                          return string.Empty;
+                      }
+
+                      public DbAttribute[] GetAttributes()
+                      {
+                          return Array.Empty<DbAttribute>();
+                      }
+
+                      public void Copy(DbElement element)
+                      {
+                      }
+
+                      public void CopyHierarchy(DbElement element, DbCopyOption options)
+                      {
+                      }
+
+                      public DbElement FirstMember()
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement FirstMember(DbElementType type)
+                      {
+                          return new DbElement();
+                      }
+
+                      public void InsertAfterLast(DbElement element)
+                      {
+                      }
+
+                      public void InsertAfter(DbElement element)
+                      {
+                      }
+
+                      public DbElement Next()
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement Next(DbElementType type)
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement[] Members()
+                      {
+                          return Array.Empty<DbElement>();
+                      }
+
+                      public DbElement[] Members(DbElementType type)
+                      {
+                          return Array.Empty<DbElement>();
+                      }
+
+                      public DbElement Member(int index)
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement[] GetElementArray(DbAttribute attribute, DbElementType type)
+                      {
+                          return Array.Empty<DbElement>();
+                      }
+
+                      public double EvaluateDouble(DbExpression expression, DbAttributeUnit unit)
+                      {
+                          return 0d;
+                      }
+
+                      public void SetRule(DbAttribute attribute, DbRule rule)
+                      {
+                      }
+
+                      public DbRule GetRule(DbAttribute attribute)
+                      {
+                          return new DbRule();
+                      }
+
+                      public void DeleteRule(DbAttribute attribute)
+                      {
+                      }
+
+                      public bool ExistRule(DbAttribute attribute)
+                      {
+                          return false;
+                      }
+
+                      public bool VerifyRule(DbAttribute attribute)
+                      {
+                          return false;
+                      }
+
+                      public void ExecuteRule(DbAttribute attribute)
+                      {
+                      }
+
+                      public void ExecuteAllRules()
+                      {
+                      }
+
+                      public void PropagateRules(DbAttribute attribute)
+                      {
+                      }
+
+                      public void Claim()
+                      {
+                      }
+
+                      public void Release()
+                      {
+                      }
+
+                      public void ClaimHierarchy()
+                      {
+                      }
+
+                      public void ReleaseHierarchy()
+                      {
+                      }
+
+                      public DbElementType GetElementType()
+                      {
+                          return new DbElementType();
+                      }
+
+                      public void ChangeType(DbElementType type)
+                      {
+                      }
+
+                      public bool AtDefault(DbAttribute attribute)
+                      {
+                          return true;
+                      }
+
+                      public bool IsDescendant(DbElement element)
+                      {
+                          return false;
+                      }
+
+                      public void SetAttributeDefault(DbAttribute attribute)
+                      {
+                      }
+                  }
+
+                  public class DBElementCollection : IEnumerable<DbElement>
+                  {
+                      public DBElementCollection(DbElement root)
+                      {
+                      }
+
+                      public DBElementCollection(DbElement root, object filter)
+                      {
+                      }
+
+                      public bool IncludeRoot { get; set; }
+
+                      public object Filter { get; set; }
+
+                      public DBElementEnumerator GetEnumerator()
+                      {
+                          return new DBElementEnumerator();
+                      }
+
+                      IEnumerator<DbElement> IEnumerable<DbElement>.GetEnumerator()
+                      {
+                          return GetEnumerator();
+                      }
+
+                      IEnumerator IEnumerable.GetEnumerator()
+                      {
+                          return GetEnumerator();
+                      }
+                  }
+
+                  public class DBElementEnumerator : IEnumerator<DbElement>
+                  {
+                      public DbElement Current => new DbElement();
+
+                      object IEnumerator.Current => Current;
+
+                      public bool MoveNext()
+                      {
+                          return false;
+                      }
+
+                      public void Reset()
+                      {
+                      }
+
+                      public void Dispose()
+                      {
+                      }
+                  }
+
+                  public class DbCopyOption
+                  {
+                      public string FromName { get; set; }
+
+                      public string ToName { get; set; }
+
+                      public bool Rename { get; set; }
+                  }
+
+                  public class DbExpression
+                  {
+                      public static DbExpression Parse(string expression)
+                      {
+                          return new DbExpression();
+                      }
+                  }
+
+                  public enum DbAttributeUnit
+                  {
+                      DIST,
+                  }
+
+                  public enum DbRuleStatus
+                  {
+                      DYNAMIC,
+                  }
+
+                  public enum DbExpressionType
+                  {
+                      REAL,
+                  }
+
+                  public class DbRule
+                  {
+                      public static DbRule CreateDbRule(DbExpression expression, DbRuleStatus status, DbExpressionType expressionType)
+                      {
+                          return new DbRule();
+                      }
+                  }
+
+                  public class Project
+                  {
+                      public static Project CurrentProject { get; } = new Project();
+
+                      public string Name { get; set; } = string.Empty;
+
+                      public string UserName { get; set; } = string.Empty;
+
+                      public bool IsOpen()
+                      {
+                          return false;
+                      }
+
+                      public void Open(string project, string username, string password)
+                      {
+                          Name = project;
+                          UserName = username;
+                      }
+
+                      public void Close()
+                      {
+                      }
+                  }
+
+                  public class MDB
+                  {
+                      public static MDB CurrentMDB { get; } = new MDB();
+
+                      public string Name { get; set; } = string.Empty;
+
+                      public void SaveWork(string description)
+                      {
+                      }
+
+                      public void CloseMDB()
+                      {
+                      }
+
+                      public void Open(MDBSetup setup, out PdmsMessage error)
+                      {
+                          error = new PdmsMessage();
+                      }
+
+                      public Db[] GetDBArray(DbType type)
+                      {
+                          return Array.Empty<Db>();
+                      }
+
+                      public DbElement GetFirstWorld(DbType type)
+                      {
+                          return new DbElement();
+                      }
+
+                      public void QuitWork()
+                      {
+                      }
+                  }
+
+                  public class MDBSetup
+                  {
+                      public static MDBSetup CreateMDBSetup(string name, out PdmsMessage error)
+                      {
+                          error = new PdmsMessage();
+                          return new MDBSetup();
+                      }
+                  }
+
+                  public class Db
+                  {
+                      public string Name { get; set; } = string.Empty;
+                  }
+
+                  public enum DbType
+                  {
+                      Design,
+                  }
+
+                  public class NameTable : IEnumerable<DbElement>
+                  {
+                      public static NameTable GetNameTable(Db db, DbAttribute attribute, string prefix, string suffix)
+                      {
+                          return new NameTable();
+                      }
+
+                      public IEnumerator<DbElement> GetEnumerator()
+                      {
+                          return ((IEnumerable<DbElement>)Array.Empty<DbElement>()).GetEnumerator();
+                      }
+
+                      IEnumerator IEnumerable.GetEnumerator()
+                      {
+                          return GetEnumerator();
+                      }
+                  }
+
+                  public class ElementTreeNavigator
+                  {
+                      public ElementTreeNavigator(DbElement root, object filter)
+                      {
+                      }
+
+                      public DbElement FirstMemberInScan(DbElement element)
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement NextInScan(DbElement element)
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement Parent(DbElement element)
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement[] MembersInScan(DbElement element)
+                      {
+                          return Array.Empty<DbElement>();
+                      }
+                  }
+
+                  public class DbQualifier
+                  {
+                  }
+
+                  public static class DbPseudoAttribute
+                  {
+                      public delegate double GetDoubleDelegate(DbElement element, DbAttribute attribute, DbQualifier qualifier);
+
+                      public static void AddGetDoubleAttribute(DbAttribute attribute, DbElementType type, GetDoubleDelegate callback)
+                      {
+                      }
+                  }
+
+                  public static class DbPostElementChange
+                  {
+                      public delegate void PostCreateDelegate(DbElement element);
+
+                      public delegate void PreDeleteDelegate(DbElement element);
+
+                      public delegate void PostMoveDelegate(DbElement element, DbElement oldOwner, int oldPosition);
+
+                      public delegate void PostAttributeChangeDelegate(DbElement element, DbAttribute attribute);
+
+                      public delegate void PostRefAttributeChangeDelegate(DbElement element, DbAttribute attribute, DbElement oldReference);
+
+                      public static void AddPostCreateElement(DbElementType type, PostCreateDelegate callback)
+                      {
+                      }
+
+                      public static void AddPreDeleteElement(DbElementType type, PreDeleteDelegate callback)
+                      {
+                      }
+
+                      public static void AddPostMoveElement(DbElementType type, PostMoveDelegate callback)
+                      {
+                      }
+
+                      public static void AddPostAttributeChange(DbAttribute attribute, PostAttributeChangeDelegate callback)
+                      {
+                      }
+
+                      public static void AddPostRefAttributeChange(DbAttribute attribute, PostRefAttributeChangeDelegate callback)
+                      {
+                      }
+                  }
+
+                  public class Spatial
+                  {
+                      public static Spatial Instance { get; } = new Spatial();
+
+                      public DbElement[] ElementsInBox(LimitsBox limitsBox, bool fullyWithin)
+                      {
+                          return Array.Empty<DbElement>();
+                      }
+
+                      public DbElement[] ElementsInElementBox(DbElement element, bool fullyWithin)
+                      {
+                          return Array.Empty<DbElement>();
+                      }
+
+                      public bool ElementInBox(DbElement element, LimitsBox limitsBox)
+                      {
+                          return false;
+                      }
+
+                      public bool ElementInElementBox(DbElement first, DbElement second)
+                      {
+                          return false;
+                      }
+                  }
+              }
         projectReferences:
           - "Aveva.Core.Geometry"
           - "Aveva.Core.Utilities"
       - name: "Aveva.Core.Database.Filters"
         rootNamespace: ""
-        sources:
-          - "src/Filters.cs"
+        sourceFiles:
+          - path: "src/Filters.cs"
+            content: |-
+              using Aveva.Core.Database;
+
+              namespace Aveva.Core.Database.Filters
+              {
+                  public class TypeFilter
+                  {
+                      public TypeFilter()
+                      {
+                      }
+
+                      public TypeFilter(DbElementType type)
+                      {
+                      }
+
+                      public void Add(DbElementType type)
+                      {
+                      }
+
+                      public DbElement FirstMember(DbElement element)
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement Next(DbElement element)
+                      {
+                          return new DbElement();
+                      }
+
+                      public DbElement[] Members(DbElement element)
+                      {
+                          return System.Array.Empty<DbElement>();
+                      }
+
+                      public DbElement Parent(DbElement element)
+                      {
+                          return new DbElement();
+                      }
+                  }
+
+                  public class CompoundFilter
+                  {
+                      public void AddShow(object filter)
+                      {
+                      }
+                  }
+
+                  public class AndFilter : CompoundFilter
+                  {
+                      public void Add(object filter)
+                      {
+                      }
+
+                      public bool Valid(DbElement element)
+                      {
+                          return true;
+                      }
+                  }
+
+                  public class TrueFilter
+                  {
+                  }
+
+                  public class AttributeTrueFilter
+                  {
+                      public AttributeTrueFilter(DbAttribute attribute)
+                      {
+                      }
+
+                      public bool Valid(DbElement element)
+                      {
+                          return true;
+                      }
+                  }
+
+                  public class BelowOrAtType
+                  {
+                      public BelowOrAtType(DbElementType type)
+                      {
+                      }
+
+                      public bool ScanBelow(DbElement element)
+                      {
+                          return true;
+                      }
+                  }
+              }
         projectReferences:
           - "Aveva.Core.Database"
       - name: "Aveva.Core.FlexibleExplorer.Control"
         rootNamespace: ""
-        sources:
-          - "src/FlexibleExplorer.cs"
+        sourceFiles:
+          - path: "src/FlexibleExplorer.cs"
+            content: |-
+              using System.Windows.Forms;
+              using Aveva.ApplicationFramework;
+              using Aveva.Core.Presentation;
+
+              namespace Aveva.Core.FlexibleExplorer
+              {
+                  public class FlexibleExplorer : Control
+                  {
+                      public FlexibleExplorer(IDependencyResolver dependencyResolver, object viewContext, bool useDefaultImages)
+                      {
+                      }
+
+                      public BorderStyle BorderStyle { get; set; }
+
+                      public bool DisplayCheckBox { get; set; }
+
+                      public bool DisplayLockIndicator { get; set; }
+
+                      public bool DisplayClaimIndicator { get; set; }
+
+                      public bool DisplayReadOnlyIndicator { get; set; }
+
+                      public Aveva.Core.FlexibleExplorer.IFlexibleExplorerRefreshManager CustomRefreshManager { get; set; }
+
+                      public void MultiSelect(bool enabled)
+                      {
+                      }
+
+                      public void CreateRoots(object rootDefinitions, bool preserveExisting)
+                      {
+                      }
+                  }
+              }
         projectReferences:
           - "Aveva.ApplicationFramework"
           - "Aveva.Core.FlexibleExplorer.Core"
           - "Aveva.Core.Presentation"
       - name: "Aveva.Core.FlexibleExplorer.Core"
         rootNamespace: ""
-        sources:
-          - "src/FlexibleExplorerCore.cs"
+        sourceFiles:
+          - path: "src/FlexibleExplorerCore.cs"
+            content: |-
+              using System.IO;
+              using Aveva.Core.Presentation;
+
+              namespace Aveva.Core.FlexibleExplorer
+              {
+                  public enum RefreshOperation
+                  {
+                      None,
+                      NodesOnly,
+                      NodesWithCollections,
+                      WholeTree,
+                  }
+
+                  public class RefreshArguments
+                  {
+                      public DbChangesEventArgs DbChangesEventArgs { get; set; }
+
+                      public object DbRawChanges { get; set; }
+
+                      public RefreshOperation RefreshType { get; set; }
+                  }
+
+                  public interface IFlexibleExplorerRefreshManager
+                  {
+                      RefreshArguments GetRefreshType(RefreshArguments refreshArguments);
+                  }
+
+                  public class XmlDefinitionProvider
+                  {
+                      public XmlDefinitionProvider(string xmlContent, string fileName)
+                      {
+                      }
+
+                      public object RootDefinitions { get; } = new object[0];
+
+                      public static string GetLocalFile(string path)
+                      {
+                          return File.Exists(path) ? path : null;
+                      }
+                  }
+              }
         projectReferences:
           - "Aveva.Core.Presentation"
       - name: "Aveva.Core.Geometry"
         rootNamespace: ""
-        sources:
-          - "src/Geometry.cs"
+        sourceFiles:
+          - path: "src/Geometry.cs"
+            content: |-
+              namespace Aveva.Core.Geometry
+              {
+                  public class Direction
+                  {
+                      public static Direction Create(double x, double y, double z)
+                      {
+                          return new Direction();
+                      }
+                  }
+
+                  public class Position
+                  {
+                      public double X { get; set; }
+
+                      public double Y { get; set; }
+
+                      public double Z { get; set; }
+
+                      public static Position Create(double x, double y, double z)
+                      {
+                          return new Position
+                          {
+                              X = x,
+                              Y = y,
+                              Z = z,
+                          };
+                      }
+                  }
+
+                  public class Orientation
+                  {
+                      public static Orientation Create(Direction xAxis, Direction yAxis)
+                      {
+                          return new Orientation();
+                      }
+                  }
+
+                  public class LimitsBox
+                  {
+                      public static LimitsBox Create(Position first, Position second)
+                      {
+                          return new LimitsBox();
+                      }
+                  }
+              }
         projectReferences: []
       - name: "Aveva.Core.Implementation"
         rootNamespace: ""
-        sources: []
+        sourceFiles: []
         projectReferences: []
       - name: "Aveva.Core.Presentation"
         rootNamespace: ""
-        sources:
-          - "src/Presentation.cs"
+        sourceFiles:
+          - path: "src/Presentation.cs"
+            content: |-
+              using System;
+              using System.Collections;
+              using System.Windows.Forms;
+              using Aveva.ApplicationFramework.Presentation;
+              using Aveva.Core.Database;
+              using Aveva.Core.PMLNet;
+
+              namespace Aveva.Core.Presentation
+              {
+                  public delegate void CurrentElementChangedEventHandler(object sender, CurrentElementChangedEventArgs e);
+
+                  public class CurrentElementChangedEventArgs : EventArgs
+                  {
+                      public DbElement Element { get; set; } = new DbElement();
+                  }
+
+                  public static class CurrentElement
+                  {
+                      private static DbElement s_element = new DbElement();
+
+                      public static event CurrentElementChangedEventHandler CurrentElementChanged;
+
+                      public static DbElement Element
+                      {
+                          get => s_element;
+                          set
+                          {
+                              s_element = value;
+                              CurrentElementChanged?.Invoke(null, new CurrentElementChangedEventArgs { Element = value });
+                          }
+                      }
+                  }
+
+                  public delegate void DbChangesEventHandler(object sender, DbChangesEventArgs e);
+
+                  public class DbChangesEventArgs : EventArgs
+                  {
+                      public ChangeList ChangeList { get; } = new ChangeList();
+                  }
+
+                  public class ChangeList
+                  {
+                      public DbElement[] GetCreations()
+                      {
+                          return Array.Empty<DbElement>();
+                      }
+
+                      public DbElement[] GetDeletions()
+                      {
+                          return Array.Empty<DbElement>();
+                      }
+
+                      public DbElement[] GetMemberChanges()
+                      {
+                          return Array.Empty<DbElement>();
+                      }
+
+                      public DbElement[] GetModified()
+                      {
+                          return Array.Empty<DbElement>();
+                      }
+                  }
+
+                  public static class DatabaseService
+                  {
+                      public static event DbChangesEventHandler Changes;
+
+                      public static void RaiseChanges()
+                      {
+                          Changes?.Invoke(null, new DbChangesEventArgs());
+                      }
+                  }
+
+                  public class NetDataSource
+                  {
+                      public NetDataSource(string tableName, Hashtable attributes, Hashtable titles, Hashtable items)
+                      {
+                      }
+                  }
+
+                  public class NetGridControl : Control
+                  {
+                      public bool allGridEvents { get; set; }
+
+                      public bool ColumnExcelFilter { get; set; }
+
+                      public bool ColumnSummaries { get; set; }
+
+                      public bool EditableGrid { get; set; }
+
+                      public bool ErrorIcon { get; set; }
+
+                      public bool ExtendLastColumn { get; set; }
+
+                      public bool FixedHeaders { get; set; }
+
+                      public bool FixedRows { get; set; }
+
+                      public int GridHeight { get; set; }
+
+                      public bool HeaderSort { get; set; }
+
+                      public bool HideGroupByBox { get; set; }
+
+                      public bool OutlookGroupStyle { get; set; }
+
+                      public bool RowAddDeleteGrid { get; set; }
+
+                      public bool ScrollSelectedRowToView { get; set; }
+
+                      public bool SingleRowSelection { get; set; }
+
+                      public bool Updates { get; set; }
+
+                      public MenuTool PopupMenu { get; set; }
+
+                      public MenuTool PopupMenuHeader { get; set; }
+
+                      public event PMLNetDelegate.PMLNetEventHandler AfterSelectChange;
+
+                      public void BindToDataSource(NetDataSource dataSource)
+                      {
+                      }
+
+                      public void setNameColumnImage()
+                      {
+                      }
+
+                      public void saveGridToExcel(string path)
+                      {
+                      }
+
+                      public void printPreview()
+                      {
+                      }
+
+                      public void setRowColor(double row, string colour)
+                      {
+                      }
+                  }
+              }
         projectReferences:
           - "Aveva.ApplicationFramework.Presentation"
           - "Aveva.Core.Database"
           - "PMLNet"
       - name: "Aveva.Core.Utilities"
         rootNamespace: ""
-        sources:
-          - "src/Utilities.cs"
+        sourceFiles:
+          - path: "src/Utilities.cs"
+            content: |-
+              using System;
+
+              namespace Aveva.Core.Utilities.Messaging
+              {
+                  public class PdmsMessage
+                  {
+                  }
+
+                  public class PdmsError
+                  {
+                      public string MessageText()
+                      {
+                          return string.Empty;
+                      }
+                  }
+
+                  public class PdmsException : Exception
+                  {
+                      public PdmsError Error { get; } = new PdmsError();
+
+                      public PdmsException()
+                      {
+                      }
+
+                      public PdmsException(string message) : base(message)
+                      {
+                      }
+                  }
+              }
+
+              namespace Aveva.Core.Utilities.Undo
+              {
+                  public class UndoTransaction
+                  {
+                      public static UndoTransaction GetUndoTransaction()
+                      {
+                          return new UndoTransaction();
+                      }
+
+                      public void StartTransaction(string description)
+                      {
+                      }
+
+                      public void EndTransaction()
+                      {
+                      }
+
+                      public static void PerformUndo()
+                      {
+                      }
+
+                      public static void PerformRedo()
+                      {
+                      }
+                  }
+
+                  public abstract class UndoSubscriber
+                  {
+                      public virtual object GetBeginState()
+                      {
+                          return null;
+                      }
+
+                      public virtual object GetEndState()
+                      {
+                          return null;
+                      }
+
+                      public virtual void RestoreBeginState(object state)
+                      {
+                      }
+
+                      public virtual void RestoreEndState(object state)
+                      {
+                      }
+                  }
+
+                  public static class UndoCaretaker
+                  {
+                      public static void RegisterUndoSubscriber(UndoSubscriber subscriber)
+                      {
+                      }
+
+                      public static void RemoveUndoSubscriber(UndoSubscriber subscriber)
+                      {
+                      }
+                  }
+              }
+
+              namespace Aveva.Core.Utilities.CommandLine
+              {
+                  public static class Command
+                  {
+                      public static void Update()
+                      {
+                      }
+                  }
+              }
         projectReferences: []
       - name: "Aveva.Core3D.Clasher"
         rootNamespace: ""
-        sources:
-          - "src/Clasher.cs"
+        sourceFiles:
+          - path: "src/Clasher.cs"
+            content: |-
+              using System;
+              using Aveva.Core.Database;
+              using Aveva.Core.Geometry;
+
+              namespace Aveva.Core3D.Clasher
+              {
+                  public enum SpatialMapStatus
+                  {
+                      Unknown,
+                      Complete,
+                  }
+
+                  public class SpatialMap
+                  {
+                      public static SpatialMap Instance { get; } = new SpatialMap();
+
+                      public SpatialMapStatus CheckSpatialMap(Db db)
+                      {
+                          return SpatialMapStatus.Complete;
+                      }
+
+                      public void BuildSpatialMap()
+                      {
+                      }
+                  }
+
+                  public class ClashOptions
+                  {
+                      public bool IncludeTouches { get; set; }
+
+                      public double Clearance { get; set; }
+
+                      public static ClashOptions Create()
+                      {
+                          return new ClashOptions();
+                      }
+                  }
+
+                  public class ObstructionList
+                  {
+                      public static ObstructionList Create()
+                      {
+                          return new ObstructionList();
+                      }
+                  }
+
+                  public class ClashSet
+                  {
+                      public Clash[] Clashes { get; set; } = Array.Empty<Clash>();
+
+                      public static ClashSet Create()
+                      {
+                          return new ClashSet();
+                      }
+                  }
+
+                  public class Clasher
+                  {
+                      public static Clasher Instance { get; } = new Clasher();
+
+                      public bool CheckAll(ClashOptions options, ObstructionList obstructions, ClashSet clashSet)
+                      {
+                          return false;
+                      }
+                  }
+
+                  public class Clash
+                  {
+                      public DbElement First { get; set; } = new DbElement();
+
+                      public DbElement Second { get; set; } = new DbElement();
+
+                      public ClashType Type { get; set; }
+
+                      public Position ClashPosition { get; set; } = Position.Create(0d, 0d, 0d);
+                  }
+
+                  public enum ClashType
+                  {
+                      None,
+                  }
+              }
         projectReferences:
           - "Aveva.Core.Database"
           - "Aveva.Core.Geometry"
       - name: "GridControl"
         rootNamespace: ""
-        sources: []
+        sourceFiles: []
         projectReferences: []
       - name: "Microsoft.Web.WebView2.Core"
         rootNamespace: ""
-        sources:
-          - "src/WebView2Core.cs"
+        sourceFiles:
+          - path: "src/WebView2Core.cs"
+            content: |-
+              using System;
+
+              namespace Microsoft.Web.WebView2.Core
+              {
+                  public class CoreWebView2Settings
+                  {
+                      public bool AreDefaultContextMenusEnabled { get; set; }
+
+                      public bool IsStatusBarEnabled { get; set; }
+
+                      public bool IsZoomControlEnabled { get; set; }
+
+                      public bool AreDevToolsEnabled { get; set; }
+                  }
+
+                  public class CoreWebView2NavigationStartingEventArgs : EventArgs
+                  {
+                  }
+
+                  public class CoreWebView2NavigationCompletedEventArgs : EventArgs
+                  {
+                  }
+
+                  public class CoreWebView2
+                  {
+                      public CoreWebView2Settings Settings { get; } = new CoreWebView2Settings();
+
+                      public event EventHandler<CoreWebView2NavigationStartingEventArgs> NavigationStarting;
+
+                      public event EventHandler<CoreWebView2NavigationCompletedEventArgs> NavigationCompleted;
+                  }
+              }
         projectReferences: []
       - name: "Microsoft.Web.WebView2.WinForms"
         rootNamespace: ""
-        sources:
-          - "src/WebView2.cs"
+        sourceFiles:
+          - path: "src/WebView2.cs"
+            content: |-
+              using System;
+              using System.ComponentModel;
+              using System.Threading.Tasks;
+              using System.Windows.Forms;
+
+              namespace Microsoft.Web.WebView2.WinForms
+              {
+                  public class WebView2 : Control, ISupportInitialize
+                  {
+                      public Microsoft.Web.WebView2.Core.CoreWebView2 CoreWebView2 { get; private set; } = new Microsoft.Web.WebView2.Core.CoreWebView2();
+
+                      public double ZoomFactor { get; set; }
+
+                      public Uri Source { get; set; }
+
+                      public Task EnsureCoreWebView2Async(object environment)
+                      {
+                          if (CoreWebView2 == null)
+                          {
+                              CoreWebView2 = new Microsoft.Web.WebView2.Core.CoreWebView2();
+                          }
+
+                          return Task.CompletedTask;
+                      }
+
+                      public void BeginInit()
+                      {
+                      }
+
+                      public void EndInit()
+                      {
+                      }
+                  }
+              }
         projectReferences:
           - "Microsoft.Web.WebView2.Core"
       - name: "Newtonsoft.Json"
         rootNamespace: ""
-        sources:
-          - "src/Json.cs"
+        sourceFiles:
+          - path: "src/Json.cs"
+            content: |-
+              using System.Collections;
+              using System.Collections.Generic;
+
+              namespace Newtonsoft.Json.Linq
+              {
+                  public enum JTokenType
+                  {
+                      Object,
+                      Array,
+                      String,
+                      Integer,
+                      Float,
+                      Boolean,
+                      Null,
+                  }
+
+                  public abstract class JToken
+                  {
+                      public abstract JTokenType Type { get; }
+
+                      public static JToken Parse(string json)
+                      {
+                          return new JObject();
+                      }
+
+                      public virtual T Value<T>()
+                      {
+                          return default(T);
+                      }
+
+                      public override string ToString()
+                      {
+                          return string.Empty;
+                      }
+                  }
+
+                  public sealed class JObject : JToken
+                  {
+                      public override JTokenType Type => JTokenType.Object;
+
+                      public IEnumerable<JProperty> Properties()
+                      {
+                          return new JProperty[0];
+                      }
+                  }
+
+                  public sealed class JArray : JToken, IEnumerable<JToken>
+                  {
+                      public override JTokenType Type => JTokenType.Array;
+
+                      public int Count => 0;
+
+                      public IEnumerator<JToken> GetEnumerator()
+                      {
+                          return ((IEnumerable<JToken>)new JToken[0]).GetEnumerator();
+                      }
+
+                      IEnumerator IEnumerable.GetEnumerator()
+                      {
+                          return GetEnumerator();
+                      }
+                  }
+
+                  public sealed class JProperty
+                  {
+                      public string Name { get; set; } = string.Empty;
+
+                      public JToken Value { get; set; } = new JValue();
+                  }
+
+                  public sealed class JValue : JToken
+                  {
+                      public override JTokenType Type => JTokenType.String;
+
+                      public override T Value<T>()
+                      {
+                          return default(T);
+                      }
+                  }
+              }
         projectReferences: []
       - name: "PMLNet"
         rootNamespace: "Aveva.Core.PMLNet"
-        sources:
-          - "src/PmlNet.cs"
+        sourceFiles:
+          - path: "src/PmlNet.cs"
+            content: |-
+              using System;
+              using System.Collections;
+
+              namespace Aveva.Core.PMLNet
+              {
+                  [AttributeUsage(AttributeTargets.All, AllowMultiple = false)]
+                  public sealed class PMLNetCallableAttribute : Attribute
+                  {
+                  }
+
+                  public static class PMLNetDelegate
+                  {
+                      public delegate void PMLNetEventHandler(ArrayList args);
+                  }
+              }
         projectReferences: []
       - name: "StartUp"
         rootNamespace: ""
-        sources: []
+        sourceFiles: []
         projectReferences: []
 
 steps:

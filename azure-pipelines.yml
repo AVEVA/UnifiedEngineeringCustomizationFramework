@@ -314,6 +314,7 @@ stages:
                 HasShimSources = Test-Path -LiteralPath (Join-Path $repoRoot 'shims')
                 HasShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot 'shims/shim-projects.yml')
                 HasGeneratedShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-shim-manifest.json')
+                HasGeneratedShimSources = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-shim-sources')
                 HasGeneratedShimProjects = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-shims')
                 HasShimAssemblies = Test-Path -LiteralPath (Join-Path $repoRoot 'shims/artifacts/Release')
               }
@@ -340,6 +341,11 @@ stages:
             artifact: GeneratedShimManifest
             displayName: Publish generated shim manifest
             condition: and(always(), eq(variables.HasGeneratedShimManifest, 'true'))
+
+          - publish: $(Pipeline.Workspace)/Source/.tmp/generated-shim-sources
+            artifact: GeneratedShimSources
+            displayName: Publish generated shim sources
+            condition: and(always(), eq(variables.HasGeneratedShimSources, 'true'))
 
           - publish: $(Pipeline.Workspace)/Source/.tmp/generated-shims
             artifact: GeneratedShimProjects

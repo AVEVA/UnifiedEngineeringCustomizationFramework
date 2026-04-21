@@ -19,9 +19,26 @@ steps:
       foreach ($shim in @($shimDefinitions)) {
         $project = [ordered]@{}
 
-        $projectSources = @($shim.sources | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
-        if ($projectSources.Count -gt 0) {
-          $project['Sources'] = @($projectSources | ForEach-Object { [string]$_ })
+        $sourceFiles = [System.Collections.Generic.List[object]]::new()
+        foreach ($sourceFile in @($shim.sourceFiles)) {
+          if ($null -eq $sourceFile) {
+            continue
+          }
+
+          $sourcePath = [string]$sourceFile.path
+          $sourceContent = [string]$sourceFile.content
+          if ([string]::IsNullOrWhiteSpace($sourcePath)) {
+            continue
+          }
+
+          $null = $sourceFiles.Add([ordered]@{
+              Path = $sourcePath
+              Content = $sourceContent
+            })
+        }
+
+        if ($sourceFiles.Count -gt 0) {
+          $project['SourceFiles'] = @($sourceFiles)
         }
 
         $projectReferences = @($shim.projectReferences | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
