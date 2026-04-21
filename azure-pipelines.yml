@@ -3,11 +3,11 @@
 # This pipeline is intended to be connected to GitHub through the Azure Pipelines GitHub App
 # so its checks surface back into GitHub pull requests targeting main.
 #
-# The hosted test stage can run immediately on the Technology stateful hosted pools.
+# The hosted test stage can run immediately on the Dabacon Products stateful hosted pools.
 # The security stage remains opt-in, but now uses the hosted-compatible fake-compile flow
-# on the Technology stateful hosted Ubuntu pool instead of generic vmImage selection.
-# Templates is consumed from Technology/Templates.
-# The Technology project still needs:
+# on the Dabacon Products stateful hosted Ubuntu pool instead of generic vmImage selection.
+# Templates is consumed from Dabacon Products/Templates.
+# The Dabacon Products project still needs:
 # - a self-hosted Windows pool with UE installed and MSBuild available
 # - service connections named `Coverity on Polaris` and `BlackDuckScanner`
 
@@ -15,8 +15,8 @@ resources:
   repositories:
     - repository: Templates
       type: git
-      name: Technology/Templates
-      ref: refs/heads/feature/uecf-blackduck-pool-overrides
+      name: Dabacon Products/Templates
+      ref: refs/heads/develop
     - repository: antiMalwareTemplate
       type: git
       name: Architecture/Architecture
@@ -60,7 +60,7 @@ stages:
       - job: Source
         displayName: Publish Source
         pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
+          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
@@ -163,7 +163,7 @@ stages:
         displayName: Build With Shims
         timeoutInMinutes: "120"
         pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
+          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
@@ -215,7 +215,7 @@ stages:
       - job: Pester
         displayName: Pester
         pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
+          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
@@ -269,7 +269,7 @@ stages:
         displayName: Coverity Scan
         timeoutInMinutes: "180"
         pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
+          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
@@ -491,7 +491,7 @@ stages:
         displayName: AntiMalware Scan
         timeoutInMinutes: "60"
         pool:
-          name: Technology-Microsoft-Hosted-Windows
+          name: Dabacon-Products-Microsoft-Hosted-Windows
           demands:
             - ImageOverride -equals windows-latest
         workspace:
@@ -535,7 +535,7 @@ stages:
       - job: CodeAnalysisLogs
         displayName: CodeAnalysisLogs
         pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
+          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
@@ -607,7 +607,7 @@ stages:
         displayName: BlackDuck Initialise
         timeoutInMinutes: "10"
         pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
+          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
@@ -718,7 +718,7 @@ stages:
         condition: and(succeeded(), eq(dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'], 'true'))
         timeoutInMinutes: "10"
         pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
+          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
@@ -782,7 +782,7 @@ stages:
         condition: and(succeeded(), eq(dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'], 'true'))
         timeoutInMinutes: "120"
         pool:
-          name: Technology-Microsoft-Hosted-Windows
+          name: Dabacon-Products-Microsoft-Hosted-Windows
           demands:
             - ImageOverride -equals windows-latest
         container: mcr.microsoft.com/dotnet/sdk:9.0-windowsservercore-ltsc2022
@@ -904,7 +904,7 @@ stages:
         displayName: BlackDuck Initialise
         timeoutInMinutes: "10"
         pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
+          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
@@ -1009,7 +1009,7 @@ stages:
         condition: and(succeeded(), eq(dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'], 'true'))
         timeoutInMinutes: "10"
         pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
+          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
@@ -1061,7 +1061,7 @@ stages:
         condition: and(succeeded(), eq(dependencies.BlackDuckInitialisation.outputs['ProjectId.ProjectExists'], 'true'), ${{ eq(parameters.EnableUbuntuBlackDuckComparison, 'true') }})
         timeoutInMinutes: "120"
         pool:
-          name: Technology-Microsoft-Hosted-Ubuntu
+          name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
             - ImageOverride -equals ubuntu-latest
             - WorkFolder -equals /mnt/storage/sdc/storage
@@ -1260,11 +1260,11 @@ stages:
             parameters:
               BuildArtifact: Build.Release
               BlackDuckGroup: DabaconGroup
-              UbuntuPoolName: Technology-Microsoft-Hosted-Ubuntu
+              UbuntuPoolName: Dabacon-Products-Microsoft-Hosted-Ubuntu
               UbuntuPoolDemands:
                 - ImageOverride -equals ubuntu-latest
                 - WorkFolder -equals /mnt/storage/sdc/storage
-              WindowsPoolName: Technology-Microsoft-Hosted-Windows
+              WindowsPoolName: Dabacon-Products-Microsoft-Hosted-Windows
               WindowsPoolDemands:
                 - ImageOverride -equals windows-latest
               IsIPR: false
