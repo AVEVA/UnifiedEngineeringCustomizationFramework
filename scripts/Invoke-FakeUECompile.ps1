@@ -17,13 +17,19 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$defaultGeneratedShimManifestPath = Join-Path $repoRoot '.tmp\generated-shim-manifest.json'
 
 if (-not $ShimProjectsPath) {
     $ShimProjectsPath = Join-Path $repoRoot 'shims'
 }
 
 if (-not $ShimManifestPath) {
-    $ShimManifestPath = Join-Path $ShimProjectsPath 'shim-projects.psd1'
+    if (Test-Path -LiteralPath $defaultGeneratedShimManifestPath) {
+        $ShimManifestPath = $defaultGeneratedShimManifestPath
+    }
+    else {
+        throw 'Shim manifest path was not provided and no generated manifest was found. Generate .tmp/generated-shim-manifest.json from shims/shim-projects.yml or pass -ShimManifestPath explicitly.'
+    }
 }
 
 if (-not $GeneratedShimProjectsPath) {
@@ -80,7 +86,28 @@ function Ensure-NetFrameworkReferenceAssemblies {
     }
 }
 
-$shimManifest = Import-PowerShellDataFile -Path $resolvedShimManifestPath
+function Import-ShimManifest {
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+
+    $extension = [System.IO.Path]::GetExtension($Path)
+    switch ($extension.ToLowerInvariant()) {
+        '.json' {
+            return Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json -AsHashtable
+        }
+        '.psd1' {
+            return Import-PowerShellDataFile -Path $Path
+        }
+        default {
+            throw "Unsupported shim manifest format '$extension'. Supported formats are .json and .psd1."
+        }
+    }
+}
+
+$shimManifest = Import-ShimManifest -Path $resolvedShimManifestPath
 $shimProjects = if ($shimManifest.ContainsKey('Projects')) {
     $shimManifest.Projects
 }

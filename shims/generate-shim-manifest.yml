@@ -1,0 +1,48 @@
+parameters:
+  - name: OutputPath
+    type: string
+    default: $(Pipeline.Workspace)/Source/.tmp/generated-shim-manifest.json
+  - name: Shims
+    type: object
+    default: []
+
+steps:
+  - pwsh: |
+      $outputPath = '${{ parameters.OutputPath }}'
+      $outputDirectory = Split-Path -Path $outputPath -Parent
+      if (-not [string]::IsNullOrWhiteSpace($outputDirectory)) {
+        $null = New-Item -ItemType Directory -Path $outputDirectory -Force
+      }
+
+      $shimDefinitions = $env:SHIMS_JSON | ConvertFrom-Json
+      $projects = [ordered]@{}
+      foreach ($shim in @($shimDefinitions)) {
+        $project = [ordered]@{}
+
+        $projectSources = @($shim.sources | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+        if ($projectSources.Count -gt 0) {
+          $project['Sources'] = @($projectSources | ForEach-Object { [string]$_ })
+        }
+
+        $projectReferences = @($shim.projectReferences | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+        if ($projectReferences.Count -gt 0) {
+          $project['ProjectReferences'] = @($projectReferences | ForEach-Object { [string]$_ })
+        }
+
+        $rootNamespace = [string]$shim.rootNamespace
+        if (-not [string]::IsNullOrWhiteSpace($rootNamespace)) {
+          $project['RootNamespace'] = $rootNamespace
+        }
+
+        $projects[[string]$shim.name] = $project
+      }
+
+      $manifest = @{
+        Projects = $projects
+      }
+
+      $manifest | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $outputPath -Encoding utf8
+      Write-Host "Generated shim manifest: $outputPath"
+    displayName: Generate shim manifest
+    env:
+      SHIMS_JSON: ${{ convertToJson(parameters.Shims) }}

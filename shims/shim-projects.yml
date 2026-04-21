@@ -1,0 +1,113 @@
+parameters:
+  - name: OutputPath
+    type: string
+    default: $(Pipeline.Workspace)/Source/.tmp/generated-shim-manifest.json
+  - name: Shims
+    type: object
+    default:
+      - name: "Aveva.ApplicationFramework"
+        rootNamespace: ""
+        sources:
+          - "src/ApplicationFramework.cs"
+        projectReferences:
+          - "Aveva.ApplicationFramework.Presentation"
+      - name: "Aveva.ApplicationFramework.Implementation"
+        rootNamespace: ""
+        sources: []
+        projectReferences: []
+      - name: "Aveva.ApplicationFramework.Presentation"
+        rootNamespace: ""
+        sources:
+          - "src/ApplicationFrameworkPresentation.cs"
+        projectReferences: []
+      - name: "Aveva.Core.Database"
+        rootNamespace: ""
+        sources:
+          - "src/Database.cs"
+        projectReferences:
+          - "Aveva.Core.Geometry"
+          - "Aveva.Core.Utilities"
+      - name: "Aveva.Core.Database.Filters"
+        rootNamespace: ""
+        sources:
+          - "src/Filters.cs"
+        projectReferences:
+          - "Aveva.Core.Database"
+      - name: "Aveva.Core.FlexibleExplorer.Control"
+        rootNamespace: ""
+        sources:
+          - "src/FlexibleExplorer.cs"
+        projectReferences:
+          - "Aveva.ApplicationFramework"
+          - "Aveva.Core.FlexibleExplorer.Core"
+          - "Aveva.Core.Presentation"
+      - name: "Aveva.Core.FlexibleExplorer.Core"
+        rootNamespace: ""
+        sources:
+          - "src/FlexibleExplorerCore.cs"
+        projectReferences:
+          - "Aveva.Core.Presentation"
+      - name: "Aveva.Core.Geometry"
+        rootNamespace: ""
+        sources:
+          - "src/Geometry.cs"
+        projectReferences: []
+      - name: "Aveva.Core.Implementation"
+        rootNamespace: ""
+        sources: []
+        projectReferences: []
+      - name: "Aveva.Core.Presentation"
+        rootNamespace: ""
+        sources:
+          - "src/Presentation.cs"
+        projectReferences:
+          - "Aveva.ApplicationFramework.Presentation"
+          - "Aveva.Core.Database"
+          - "PMLNet"
+      - name: "Aveva.Core.Utilities"
+        rootNamespace: ""
+        sources:
+          - "src/Utilities.cs"
+        projectReferences: []
+      - name: "Aveva.Core3D.Clasher"
+        rootNamespace: ""
+        sources:
+          - "src/Clasher.cs"
+        projectReferences:
+          - "Aveva.Core.Database"
+          - "Aveva.Core.Geometry"
+      - name: "GridControl"
+        rootNamespace: ""
+        sources: []
+        projectReferences: []
+      - name: "Microsoft.Web.WebView2.Core"
+        rootNamespace: ""
+        sources:
+          - "src/WebView2Core.cs"
+        projectReferences: []
+      - name: "Microsoft.Web.WebView2.WinForms"
+        rootNamespace: ""
+        sources:
+          - "src/WebView2.cs"
+        projectReferences:
+          - "Microsoft.Web.WebView2.Core"
+      - name: "Newtonsoft.Json"
+        rootNamespace: ""
+        sources:
+          - "src/Json.cs"
+        projectReferences: []
+      - name: "PMLNet"
+        rootNamespace: "Aveva.Core.PMLNet"
+        sources:
+          - "src/PmlNet.cs"
+        projectReferences: []
+      - name: "StartUp"
+        rootNamespace: ""
+        sources: []
+        projectReferences: []
+
+steps:
+  - template: generate-shim-manifest.yml
+    parameters:
+      OutputPath: ${{ parameters.OutputPath }}
+      Shims: ${{ parameters.Shims }}

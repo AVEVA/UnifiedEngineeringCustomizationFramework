@@ -189,9 +189,14 @@ stages:
               packageType: sdk
               version: 9.0.x
 
+          - template: shims/shim-projects.yml
+            parameters:
+              OutputPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-manifest.json
+
           - pwsh: |
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
-              & (Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
+              $shimManifestPath = Join-Path $repoRoot '.tmp/generated-shim-manifest.json'
+              & (Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release -ShimManifestPath $shimManifestPath
             displayName: Build template and example projects with fake UE references
 
           - publish: $(Pipeline.Workspace)/Source/shims/artifacts/Release
@@ -293,16 +298,22 @@ stages:
               dotnet --info
             displayName: Show .NET SDK info
 
+          - template: shims/shim-projects.yml
+            parameters:
+              OutputPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-manifest.json
+
           - pwsh: |
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
-              & (Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release
+              $shimManifestPath = Join-Path $repoRoot '.tmp/generated-shim-manifest.json'
+              & (Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release -ShimManifestPath $shimManifestPath
             displayName: Build template and example projects with fake UE references
 
           - pwsh: |
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
               $paths = @{
                 HasShimSources = Test-Path -LiteralPath (Join-Path $repoRoot 'shims')
-                HasShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot 'shims/shim-projects.psd1')
+                HasShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot 'shims/shim-projects.yml')
+                HasGeneratedShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-shim-manifest.json')
                 HasGeneratedShimProjects = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-shims')
                 HasShimAssemblies = Test-Path -LiteralPath (Join-Path $repoRoot 'shims/artifacts/Release')
               }
@@ -320,10 +331,15 @@ stages:
             displayName: Publish shim sources
             condition: and(always(), eq(variables.HasShimSources, 'true'))
 
-          - publish: $(Pipeline.Workspace)/Source/shims/shim-projects.psd1
+          - publish: $(Pipeline.Workspace)/Source/shims/shim-projects.yml
             artifact: ShimManifest
             displayName: Publish shim manifest
             condition: and(always(), eq(variables.HasShimManifest, 'true'))
+
+          - publish: $(Pipeline.Workspace)/Source/.tmp/generated-shim-manifest.json
+            artifact: GeneratedShimManifest
+            displayName: Publish generated shim manifest
+            condition: and(always(), eq(variables.HasGeneratedShimManifest, 'true'))
 
           - publish: $(Pipeline.Workspace)/Source/.tmp/generated-shims
             artifact: GeneratedShimProjects
@@ -339,6 +355,7 @@ stages:
               $pwshPath = if ($IsLinux) { '/usr/bin/pwsh' } else { (Get-Command pwsh -ErrorAction Stop).Source }
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
               $fakeCompileScriptPath = Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1'
+              $shimManifestPath = Join-Path $repoRoot '.tmp/generated-shim-manifest.json'
 
               $branchName = "$env:BUILD_SOURCEBRANCH" -replace '^refs/heads/', ''
               $templatesBranch = "$env:TEMPLATES_REF".replace('refs/heads/', '')
@@ -352,8 +369,13 @@ stages:
                 "    - shell: ['$pwshPath', '-NoProfile', '-Command', 'Write-Host fake-clean-step']"
               )
 
+              $buildCommand =
+                "    - shell: ['$pwshPath', '-NoProfile', '-File', '$fakeCompileScriptPath'" +
+                ", '-Directory', 'templates,Examples', '-Configuration', 'Release'" +
+                ", '-ShimManifestPath', '$shimManifestPath', '-Rebuild']"
+
               $buildCommands = @(
-                "    - shell: ['$pwshPath', '-NoProfile', '-File', '$fakeCompileScriptPath', '-Directory', 'templates,Examples', '-Configuration', 'Release', '-Rebuild']"
+                $buildCommand
               )
 
               $polarisContent = @(
