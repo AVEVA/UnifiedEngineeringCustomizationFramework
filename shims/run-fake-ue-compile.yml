@@ -189,23 +189,23 @@ steps:
       $null = New-Item -ItemType Directory -Path $resolvedGeneratedShimSourcesPath -Force
       $null = New-Item -ItemType Directory -Path $resolvedShimPropsDirectory -Force
 
-      @'
-      <Project>
-        <PropertyGroup>
-          <TargetFramework>net48</TargetFramework>
-          <LangVersion>latest</LangVersion>
-          <Nullable>disable</Nullable>
-          <ImplicitUsings>disable</ImplicitUsings>
-          <UseWindowsForms>true</UseWindowsForms>
-          <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-          <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
-          <NoWarn>1591</NoWarn>
-          <OutputPath>$(MSBuildThisFileDirectory)..\..\shims\artifacts\$(Configuration)\</OutputPath>
-          <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
-          <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
-        </PropertyGroup>
-      </Project>
-      '@ | Set-Content -LiteralPath $resolvedGeneratedShimPropsPath -Encoding utf8
+            @(
+                    '<Project>',
+                    '  <PropertyGroup>',
+                    '    <TargetFramework>net48</TargetFramework>',
+                    '    <LangVersion>latest</LangVersion>',
+                    '    <Nullable>disable</Nullable>',
+                    '    <ImplicitUsings>disable</ImplicitUsings>',
+                    '    <UseWindowsForms>true</UseWindowsForms>',
+                    '    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>',
+                    '    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>',
+                    '    <NoWarn>1591</NoWarn>',
+                    '    <OutputPath>$(MSBuildThisFileDirectory)..\..\shims\artifacts\$(Configuration)\</OutputPath>',
+                    '    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>',
+                    '    <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>',
+                    '  </PropertyGroup>',
+                    '</Project>'
+            ) -join [Environment]::NewLine | Set-Content -LiteralPath $resolvedGeneratedShimPropsPath -Encoding utf8
 
       foreach ($projectEntry in $shimProjects.GetEnumerator()) {
           $projectName = [string]$projectEntry.Key
