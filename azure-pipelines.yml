@@ -193,11 +193,16 @@ stages:
             parameters:
               OutputPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-manifest.json
 
-          - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
-              $shimManifestPath = Join-Path $repoRoot '.tmp/generated-shim-manifest.json'
-              & (Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release -ShimManifestPath $shimManifestPath
-            displayName: Build template and example projects with fake UE references
+          - template: shims/run-fake-ue-compile.yml
+            parameters:
+              Directory: templates,Examples
+              Configuration: Release
+              ShimManifestPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-manifest.json
+              GeneratedRunnerPath: $(Pipeline.Workspace)/Source/.tmp/generated-fake-ue-compile.ps1
+              GeneratedShimProjectsPath: $(Pipeline.Workspace)/Source/.tmp/generated-shims
+              GeneratedShimSourcesPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-sources
+              GeneratedShimPropsPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-props/Directory.Build.props
+              ShimOutputPath: $(Pipeline.Workspace)/Source/shims/artifacts/Release
 
           - publish: $(Pipeline.Workspace)/Source/shims/artifacts/Release
             artifact: Build.Release
@@ -302,11 +307,16 @@ stages:
             parameters:
               OutputPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-manifest.json
 
-          - pwsh: |
-              $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
-              $shimManifestPath = Join-Path $repoRoot '.tmp/generated-shim-manifest.json'
-              & (Join-Path $repoRoot 'scripts\Invoke-FakeUECompile.ps1') -Directory templates,Examples -Configuration Release -ShimManifestPath $shimManifestPath
-            displayName: Build template and example projects with fake UE references
+          - template: shims/run-fake-ue-compile.yml
+            parameters:
+              Directory: templates,Examples
+              Configuration: Release
+              ShimManifestPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-manifest.json
+              GeneratedRunnerPath: $(Pipeline.Workspace)/Source/.tmp/generated-fake-ue-compile.ps1
+              GeneratedShimProjectsPath: $(Pipeline.Workspace)/Source/.tmp/generated-shims
+              GeneratedShimSourcesPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-sources
+              GeneratedShimPropsPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-props/Directory.Build.props
+              ShimOutputPath: $(Pipeline.Workspace)/Source/shims/artifacts/Release
 
           - pwsh: |
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
@@ -314,7 +324,9 @@ stages:
                 HasShimSources = Test-Path -LiteralPath (Join-Path $repoRoot 'shims')
                 HasShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot 'shims/shim-projects.yml')
                 HasGeneratedShimManifest = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-shim-manifest.json')
+                HasGeneratedShimRunner = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-fake-ue-compile.ps1')
                 HasGeneratedShimSources = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-shim-sources')
+                HasGeneratedShimProps = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-shim-props/Directory.Build.props')
                 HasGeneratedShimProjects = Test-Path -LiteralPath (Join-Path $repoRoot '.tmp/generated-shims')
                 HasShimAssemblies = Test-Path -LiteralPath (Join-Path $repoRoot 'shims/artifacts/Release')
               }
@@ -342,10 +354,20 @@ stages:
             displayName: Publish generated shim manifest
             condition: and(always(), eq(variables.HasGeneratedShimManifest, 'true'))
 
+          - publish: $(Pipeline.Workspace)/Source/.tmp/generated-fake-ue-compile.ps1
+            artifact: GeneratedShimRunner
+            displayName: Publish generated fake compile runner
+            condition: and(always(), eq(variables.HasGeneratedShimRunner, 'true'))
+
           - publish: $(Pipeline.Workspace)/Source/.tmp/generated-shim-sources
             artifact: GeneratedShimSources
             displayName: Publish generated shim sources
             condition: and(always(), eq(variables.HasGeneratedShimSources, 'true'))
+
+          - publish: $(Pipeline.Workspace)/Source/.tmp/generated-shim-props
+            artifact: GeneratedShimProps
+            displayName: Publish generated shim props
+            condition: and(always(), eq(variables.HasGeneratedShimProps, 'true'))
 
           - publish: $(Pipeline.Workspace)/Source/.tmp/generated-shims
             artifact: GeneratedShimProjects
@@ -360,7 +382,7 @@ stages:
           - pwsh: |
               $pwshPath = if ($IsLinux) { '/usr/bin/pwsh' } else { (Get-Command pwsh -ErrorAction Stop).Source }
               $repoRoot = Join-Path $env:PIPELINE_WORKSPACE 'Source'
-              $fakeCompileScriptPath = Join-Path $repoRoot 'scripts/Invoke-FakeUECompile.ps1'
+              $fakeCompileScriptPath = Join-Path $repoRoot '.tmp/generated-fake-ue-compile.ps1'
               $shimManifestPath = Join-Path $repoRoot '.tmp/generated-shim-manifest.json'
 
               $branchName = "$env:BUILD_SOURCEBRANCH" -replace '^refs/heads/', ''
