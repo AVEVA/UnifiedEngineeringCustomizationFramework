@@ -182,6 +182,14 @@ stages:
             - AntimalwareResults_Source
             - AntimalwareResults_Build_Release
 
-  - template: uecf/component-blackduck-stage.yml@Templates
-    parameters:
-      BlackDuckProjectName: $(BlackDuckProjectName)
+  - stage: BlackDuck
+    displayName: BlackDuck
+    dependsOn: BuildWithShims
+    jobs:
+      - template: component-blackduck.yml@Templates
+        parameters:
+          BuildArtifact: Build.Release
+          BlackDuckGroup: DabaconGroup
+          IsIPR: false
+          ProjectName: $(BlackDuckProjectName)
+          PackageVersion: $(Build.SourceBranchName)-$(Build.BuildId)
