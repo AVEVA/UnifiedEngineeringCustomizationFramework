@@ -178,6 +178,8 @@ stages:
     jobs:
       - template: jobs/publish-CodeAnalysisLogs.yml@Templates
         parameters:
+          Analysers:
+             []
           DirectSarif:
             - AntimalwareResults_Source
             - AntimalwareResults_Build_Release
