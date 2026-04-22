@@ -180,9 +180,6 @@ stages:
         parameters:
           Analysers:
              []
-          DirectSarif:
-            - AntimalwareResults_Source
-            - AntimalwareResults_Build_Release
 
   - stage: BlackDuck
     displayName: BlackDuck
