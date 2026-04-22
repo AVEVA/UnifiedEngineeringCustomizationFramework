@@ -173,7 +173,7 @@ stages:
           JobName: AntiMalwareScan
 
   - stage: CodeAnalysisLogs
-    displayName: CodeAnalysisLogs
+    displayName: Publish CodeAnalysisLogs
     dependsOn: AntiMalware
     jobs:
       - template: jobs/publish-CodeAnalysisLogs.yml@Templates
