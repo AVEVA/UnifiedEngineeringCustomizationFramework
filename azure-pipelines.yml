@@ -172,8 +172,8 @@ stages:
         parameters:
           JobName: AntiMalwareScan
 
-  - stage: AntiMalwareSarif
-    displayName: AntiMalware SARIF
+  - stage: CodeAnalysisLogs
+    displayName: CodeAnalysisLogs
     dependsOn: AntiMalware
     jobs:
       - template: jobs/publish-CodeAnalysisLogs.yml@Templates
