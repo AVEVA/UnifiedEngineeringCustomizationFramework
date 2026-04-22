@@ -186,37 +186,6 @@ namespace Aveva.Core.Samples
                 }
                 catch (SecurityException ex)
                 {
-                    // Handle path traversal attempts
-                    Trace.TraceWarning("[SECURITY] Security exception loading XML '{0}': {1}", xmlFileName, ex.Message);
-                    Log.Logger().MessageFormat("Security error loading {0}: {1}", xmlFileName, ex.Message);
-                    ApplicationFramework.Presentation.MessageBoxEx.Show(
-                        $"Security policy violation: {ex.Message}",
-                        "Security Error",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
-                }
-                catch (XmlException ex)
-                {
-                    // Handle XML parsing errors
-                    Log.Logger().MessageFormat("XML parsing error in {0}: {1}", xmlFileName, ex.Message);
-                    ApplicationFramework.Presentation.MessageBoxEx.Show(
-                        $"Failed to load XML configuration: {ex.Message}",
-                        "Configuration Error",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
-                }
-                catch (FileNotFoundException ex)
-                {
-                    // Handle missing file errors
-                    Log.Logger().MessageFormat("File not found: {0}", ex.Message);
-                    ApplicationFramework.Presentation.MessageBoxEx.Show(
-                        $"Configuration file not found: {ex.Message}",
-                        "File Not Found",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error);
-                }
-                catch (SecurityException ex)
-                {
                     // Security-related initialization failure
                     Trace.TraceWarning("[SECURITY] Security exception during Flexible Explorer initialization: {0}", ex.GetType().Name);
                     Log.Logger().MessageFormat("Security error initializing explorer: Access denied");

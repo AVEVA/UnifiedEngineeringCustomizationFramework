@@ -1346,6 +1346,13 @@ parameters:
             content: |-
               using System;
 
+                            namespace Aveva.Core.Utilities.AvevaConnect
+                            {
+                                    public interface IAvevaConnectAuthenticationManager
+                                    {
+                                    }
+                            }
+
               namespace Aveva.Core.Utilities.Messaging
               {
                   public class PdmsMessage
