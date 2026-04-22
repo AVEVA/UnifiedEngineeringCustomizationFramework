@@ -1346,12 +1346,20 @@ parameters:
             content: |-
               using System;
 
-                            namespace Aveva.Core.Utilities.AvevaConnect
-                            {
-                                    public interface IAvevaConnectAuthenticationManager
-                                    {
-                                    }
-                            }
+              namespace Aveva.Core.Utilities.AvevaConnect
+              {
+                  public interface IAvevaConnectAuthenticationManager
+                  {
+                  }
+
+                  public static class CoreConnectManager
+                  {
+                      public static string GetAccessToken()
+                      {
+                          return string.Empty;
+                      }
+                  }
+              }
 
               namespace Aveva.Core.Utilities.Messaging
               {
