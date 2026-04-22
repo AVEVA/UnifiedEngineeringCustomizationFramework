@@ -107,7 +107,7 @@ stages:
 
   - stage: HostedTests
     displayName: Hosted Tests
-    dependsOn: InitialiseSource
+    dependsOn: Initialise
     jobs:
       - job: Pester
         displayName: Pester
@@ -165,7 +165,7 @@ stages:
   - stage: AntiMalware
     displayName: AntiMalware
     dependsOn:
-      - InitialiseSource
+      - Initialise
       - BuildWithShims
     jobs:
       - template: jobs/antimalware.yml@Templates
