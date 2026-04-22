@@ -47,7 +47,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 
 7. **Understand Hosted Validation**:
    - Recognize that [`azure-pipelines.yml`](../../azure-pipelines.yml) contains a hosted security-validation lane that uses fake UE references to validate both `templates/` and `Examples/`.
-   - Use the YAML-hosted fake compile flow in [`shims/run-fake-ue-compile.yml`](../../shims/run-fake-ue-compile.yml) when reasoning about hosted compile-only validation. It generates the transient runner, shim props, shim projects, shim sources, sets `UNIFIED_ENGINEERING_REFERENCE_PATH`, and compiles selected directories against the fake UE surface.
+   - Use the YAML-hosted fake compile flow in [`shims/compile-with-shims.yml`](../../shims/compile-with-shims.yml) when reasoning about hosted compile-only validation. It generates the transient runner, shim props, shim projects, shim sources, sets `UNIFIED_ENGINEERING_REFERENCE_PATH`, and compiles selected directories against the fake UE surface.
    - Treat `shims/` as compile-only stand-ins for hosted validation and static analysis, not runtime replacements for a real UE installation.
    - Remember that `pmllib/` is generated local output for PML template builds and is intentionally ignored in git.
    - When investigating hosted Coverity capture problems, verify that the Polaris-wrapped fake compile is using `-Rebuild` so compiler activity is emitted during capture.
@@ -266,7 +266,7 @@ You are an expert assistant for managing AVEVA Unified Engineering (UE) customiz
 **Key components**:
 
 - [`azure-pipelines.yml`](../../azure-pipelines.yml): Contains the hosted test lane and the optional hosted security-validation lane.
-- [`shims/run-fake-ue-compile.yml`](../../shims/run-fake-ue-compile.yml): Generates the transient fake compile runner plus `.tmp` shim props, sources, and project files from `shims/shim-projects.yml`, builds the compile-only shim assemblies, and compiles `templates/` and `Examples/` against them.
+- [`shims/compile-with-shims.yml`](../../shims/compile-with-shims.yml): Generates the transient fake compile runner plus `.tmp` shim props, sources, and project files from `shims/shim-projects.yml`, builds the compile-only shim assemblies, and compiles `templates/` and `Examples/` against them.
 - [`scripts/Build-AddIns.ps1`](../../scripts/Build-AddIns.ps1): Supports `-SkipPostBuildEvent` and `-Rebuild` for deterministic compile-only builds.
 - [`shims/`](../../shims): Contains compile-only UE API stand-ins used for hosted validation and Coverity capture, plus the YAML shim definition and generation templates used to produce the runtime shim manifest at build time.
 

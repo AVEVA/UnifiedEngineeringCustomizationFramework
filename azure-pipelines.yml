@@ -36,32 +36,29 @@ trigger:
       - main
 
 pr:
-  autoCancel: "true"
+  autoCancel: true
   branches:
     include:
       - main
 
 stages:
-  - stage: InitialiseSource
-    displayName: Initialise Source
+  - stage: Initialise
+    displayName: Initialise
     jobs:
       - template: jobs/publish-source.yml@Templates
         parameters:
-          JobName: Source
-          DisplayName: Publish Source
           SourceFetchDepth: 1
 
       - template: jobs/publish-templates.yml@Templates
-        parameters:
-          JobName: ArtifactTemplates
+
 
   - stage: BuildWithShims
     displayName: Build With Shims
-    dependsOn: InitialiseSource
+    dependsOn: Initialise
     jobs:
       - job: BuildWithShims
         displayName: Build With Shims
-        timeoutInMinutes: "120"
+        timeoutInMinutes: 120
         pool:
           name: Dabacon-Products-Microsoft-Hosted-Ubuntu
           demands:
@@ -93,7 +90,7 @@ stages:
             parameters:
               OutputPath: $(Pipeline.Workspace)/Source/.tmp/generated-shim-manifest.json
 
-          - template: shims/run-fake-ue-compile.yml
+          - template: shims/compile-with-shims.yml
             parameters:
               Directory: templates,Examples
               Configuration: Release
