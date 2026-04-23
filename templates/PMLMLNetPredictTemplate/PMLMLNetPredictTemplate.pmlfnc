@@ -28,7 +28,12 @@ define function !!PMLMLNetPredictTemplate(!element is dbref) is ARRAY
 	using namespace 'Aveva.Core3D.Interaction.Generic.PredictiveGenDAI'
 
 	--Import and create an object for the Prediction
-	!predictHelper = object PREDICT('INSERT_ML_MODEL_NAME')
+	!modelName = ''
+	if (!modelName.empty()) then
+		!!alert.Message('Pleae update your template code and set modelName.')
+		return
+	endif
+	!predictHelper = object PREDICT(!modelName)
 	!predictHelper.LoadModel()
 	!featureList = !predictHelper.GetFeaturesList()
 
@@ -36,7 +41,13 @@ define function !!PMLMLNetPredictTemplate(!element is dbref) is ARRAY
 	!features = object FEATUREOPTIONS()
 	
 	-- Repeat for all features you want to include
-	!features.addFeature('INSERT_FEATURE_NAME', 'INSERT_FEATURE_VALUE')
+	!featureName = ''
+	!featureValue = ''
+	if (!featureName.empty() or !featureValue.empty()) then
+		!!alert.Message('Please update your template code and set featureName and featureValue.')
+		return
+	endif
+	!features.addFeature(!featureName, !featureValue)
 
 	--Assign Features to predict helper to enable predictions
 	!predictHelper.SetFeatures(!features)
