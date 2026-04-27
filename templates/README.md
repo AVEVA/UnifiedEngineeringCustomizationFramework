@@ -14,6 +14,7 @@ Current template folders in this repository:
 - NetGridAddInTemplate
 - PMLExtensionTemplate
 - PMLGridTemplate
+- PMLMLNetPredictTemplate
 
 ### DockedFormAddInTemplate
 
@@ -249,6 +250,28 @@ You need a simple starting point for PML form/grid development and plan to build
 ```
 
 **Note:** This template is intentionally minimal compared with docked-form templates.
+
+### PMLMLNetPredictTemplate
+
+**Purpose:** Template for creating ML.NET-based prediction functions callable from PML scripts.
+
+**Description:**  
+The PMLMLNetPredictTemplate provides a foundation for integrating machine learning predictions into AVEVA Unified Engineering using ML.NET. It includes:
+
+- **PMLMLNetPredictTemplateMethods.cs** - C# implementation of ML.NET prediction logic
+- **PMLMLNetPredictTemplate.pmlfnc** - PML function definition file for invoking predictions
+- **PMLMLNetPredictTemplate.csproj** - C# project file with ML.NET package references
+
+**Use When:**  
+You need to integrate trained machine learning models into PML workflows, enabling data-driven predictions and intelligent automation within AVEVA Unified Engineering.
+
+**How to Use:**
+
+```powershell
+.\scripts\New-UEAddin.ps1 -AddinName "MyMLPrediction" -Template "PMLMLNetPredictTemplate"
+```
+
+**Note:** This template requires ML.NET packages and a trained model file for full functionality.
 
 ## Adding New Templates
 
